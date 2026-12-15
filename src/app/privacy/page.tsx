@@ -24,7 +24,7 @@ export default function PrivacyPage() {
       <article className="max-w-3xl mx-auto px-4 py-10 sm:py-14 prose prose-slate">
         <p className="text-xs font-bold uppercase tracking-widest text-sky mb-3">Legal</p>
         <h1 className="text-3xl sm:text-4xl font-black text-primary mb-2">Privacy Policy</h1>
-        <p className="text-gray-500 text-sm mb-8">Last updated: September 30, 2026</p>
+        <p className="text-gray-500 text-sm mb-8">Last updated: December 15, 2026</p>
 
         <div className="space-y-8 text-gray-700 text-[15px] leading-relaxed">
           <section>
@@ -123,7 +123,7 @@ export default function PrivacyPage() {
               <li>
                 <strong>Service providers:</strong> we use trusted processors such as Firebase
                 (authentication and database), Cloudinary (photo and résumé hosting), email delivery providers,
-                hosting (for example Netlify), and map providers (for example Google Maps). They process
+                hosting (for example Netlify), and map providers (for example Google Maps). When you enable campus phone alerts, Pushy processes device registration, IP address and device information to deliver notifications. Apple delivers iPhone notifications. Campus instructions are read after signing in. These services process
                 data on our behalf under their own privacy terms.
               </li>
               <li>

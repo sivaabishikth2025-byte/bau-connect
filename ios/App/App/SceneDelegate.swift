@@ -11,11 +11,12 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         // Keep that window instead of creating a second Capacitor bridge.
         if window == nil {
             window = UIWindow(windowScene: windowScene)
-            window?.rootViewController = CAPBridgeViewController()
+            window?.rootViewController = CampusBridgeViewController()
         }
         window?.makeKeyAndVisible()
 
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
+        if let response = connectionOptions.notificationResponse { PhoneAlertRegistration.shared.open(response) }
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {

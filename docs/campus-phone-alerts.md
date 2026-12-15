@@ -1,0 +1,18 @@
+# BAU Connect campus phone alerts
+
+The four verified accounts in `src/lib/admin.ts` can issue an alert from the admin area. A verified BAU member with the updated native app can choose **Enable phone alerts** on the dashboard or notifications page. Tapping a notification opens the active instructions. The lock screen shows a generic message. The operating system controls sound and delivery. Apple's Critical Alerts entitlement is outside this implementation.
+
+## Configure delivery
+
+1. In the BAU-owned Pushy dashboard create the BAU Connect app. Configure the iOS bundle ID and Android package as `com.baustudentconnect.app`. Copy its public App ID.
+2. In Apple Developer, enable Push Notifications for that App ID. Configure Pushy's APNs Authentication settings for that bundle using BAU's APNs key, Key ID and Team ID. Handle the private key only through the approved credential store and provider setup screen.
+3. Set `BAU_PUSHY_APP_ID` and `BAU_PUSHY_SECRET_API_KEY` in the matching Netlify environment as server-side variables. Keep preview and production credentials separate. Release the matching Firestore rules to allow verified campus users to read instructions. The server owns all writes and the private dispatch records.
+4. Install the locked dependencies with `npm ci`. On a Mac with Xcode, run `npx cap sync ios`, then build the App scheme in `ios/App/App.xcodeproj`. For Android run `npx cap sync android`, then run the Gradle wrapper's `:app:assembleDebug` task from the android directory. Distribution requires signed builds. Use TestFlight and an Android internal build for device acceptance.
+5. Use an isolated Pushy app, a separate Firebase test project and a test deployment for the first end-to-end exercise. Test builds must load that test deployment and explicitly trust its exact host for enrollment. Production shells trust only the BAU Connect domain. Test once on an enrolled iPhone and once on an enrolled Android phone with the app closed and screen locked. Verify the sound with notifications allowed, tap to read the matching instructions, and verify expiry and denied-permission behavior. Keep the test audience isolated from production.
+6. For rollout, publish the approved native updates, deploy the production web app and rules, and invite users to enable phone alerts. The free provider tier covers up to 100 devices. Confirm that the selected account plan covers the intended audience.
+
+## Interpreting a send
+
+The admin previews the text and chooses **Send app notification**. The server publishes the instructions and records the sender before making a single Pushy topic request. The count in the confirmation is the number of devices targeted by Pushy. It does not establish that people heard or read the alert.
+
+A definite provider rejection leaves the instructions available in the app and allows a retry of the same alert until expiry. If the result is unconfirmed, check Pushy's notification history before starting a new alert. Reopening the original draft preserves its ID and prevents a duplicate broadcast after a lost response.
