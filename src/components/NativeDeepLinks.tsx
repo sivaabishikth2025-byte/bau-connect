@@ -2,6 +2,8 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { App } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
+import { phoneAlerts } from "@/lib/phone-alerts";
 import { isNativeApp } from "@/lib/native";
 
 const APP_HOSTS = ["baustudentconnect.com", "www.baustudentconnect.com"];
@@ -12,7 +14,7 @@ function inAppPath(url: string | undefined) {
   try {
     const parsed = new URL(url);
     // baustudentconnect://open hands a phone browser back to the app; "/" re-routes by auth state.
-    if (parsed.protocol === APP_SCHEME) return "/";
+    if (parsed.protocol === APP_SCHEME) return parsed.hostname === "emergency" ? "/notifications" : "/";
     if (!APP_HOSTS.includes(parsed.hostname)) return null;
     return parsed.pathname + parsed.search + parsed.hash;
   } catch {
@@ -43,7 +45,20 @@ export default function NativeDeepLinks() {
       })
       .catch(() => {});
     const listener = App.addListener("appUrlOpen", event => open(event.url));
+    let mounted = true;
+    const consume = async () => {
+      if (!mounted) return;
+      const result = await phoneAlerts.takeOpenedAlert();
+      if (result.id) router.replace("/notifications");
+    };
+    // On a cold iOS launch the system can deliver a tap before the WebView exists.
+    const taps = Capacitor.getPlatform() === "ios" && Capacitor.isPluginAvailable("CampusPhoneAlerts")
+      ? phoneAlerts.addListener("opened", () => { void consume().catch(() => {}); })
+      : undefined;
+    taps?.then(consume).catch(() => {});
     return () => {
+      mounted = false;
+      taps?.then(l => l.remove()).catch(() => {});
       listener.then(l => l.remove()).catch(() => {});
     };
   }, [router]);

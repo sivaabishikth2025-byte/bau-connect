@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "test:emergencies": "node --test tests/campus-emergencies.test.cjs",
     "cap:sync": "npx cap sync android",
     "cap:open": "npx cap open android",
     "cap:assets": "npx capacitor-assets generate --android",
