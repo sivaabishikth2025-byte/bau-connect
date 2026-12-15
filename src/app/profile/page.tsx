@@ -288,7 +288,7 @@ export default function Profile() {
       </div>
       {/* QR Modal */}
       {showQR && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
+        <div className="dialog-overlay dialog-centered fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
           <div className="bg-white rounded-3xl p-8 w-full max-w-xs shadow-2xl text-center">
             <h2 className="text-lg font-bold text-gray-900 mb-1">Your {APP_NAME} QR</h2>
             <p className="text-gray-400 text-xs mb-6">Share this so classmates can find your profile</p>

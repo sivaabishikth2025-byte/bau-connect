@@ -23,6 +23,8 @@ function ClientParticles() {
   return <div ref={ref} style={{position:"absolute",inset:0,pointerEvents:"none"}}/>;
 }
 
+const compactLayout = "(max-width: 960px)";
+
 export default function Landing() {
   const [videoNeedsTap, setVideoNeedsTap] = useState(false);
   const parallaxRef = useRef<HTMLElement>(null);
@@ -65,7 +67,7 @@ export default function Landing() {
 
     function applyParallax() {
       // Mobile uses a compact static layout — skip scroll-hijack math
-      if (typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches) {
+      if (typeof window !== "undefined" && window.matchMedia(compactLayout).matches) {
         return;
       }
       const section = parallaxRef.current;
@@ -248,14 +250,17 @@ export default function Landing() {
         @media (min-width:900px){
           .stats-strip > div{grid-template-columns:repeat(4,minmax(0,1fr)) !important;max-width:960px !important;}
         }
-        @media (max-width:767px){
-          .bau nav{padding:max(12px, env(safe-area-inset-top, 0px)) 16px 12px !important;gap:12px !important;min-height:64px !important;grid-template-columns:1fr auto !important;}
+        .landing-nav{position:fixed;top:var(--safe-top);left:var(--safe-left);right:var(--safe-right);z-index:100;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:32px;padding:20px 56px;}
+        .landing-hero{position:relative;isolation:isolate;display:grid;place-items:center;overflow:hidden;min-height:calc(100vh - var(--safe-top));min-height:calc(100svh - var(--safe-top));padding:8.5rem 0 calc(7rem + var(--safe-bottom));}
+        .bau section[id]{scroll-margin-top:calc(8rem + var(--safe-top));}
+        @media ${compactLayout}{
+          .landing-nav{padding:10px 16px;gap:12px;grid-template-columns:minmax(0,1fr) auto;}
+          .landing-nav .bau-logo{height:44px !important;max-width:min(100%,180px) !important;}
+          .landing-hero{padding-top:5rem;}
+          .bau section[id]{scroll-margin-top:calc(4.5rem + var(--safe-top));}
           .bau nav ul{display:none !important;}
           .bau .bg{padding:10px 18px;font-size:10px;}
           .bau .bc,.bau .bgh{padding:14px 22px;font-size:11px;letter-spacing:.12em;}
-          .bau .a4{flex-direction:column;gap:12px !important;width:100%;padding:0 20px;box-sizing:border-box;}
-          .bau .a4 a,.bau .a4 button{width:100%;}
-          .bau .a4 button{width:100%;}
           .fc{padding:32px 24px;}
           .ft{font-size:22px;}
           .tc{padding:32px 24px;}
@@ -284,11 +289,20 @@ export default function Landing() {
           .discover-phases .phase-card.phase-plan{border-left-color:var(--gold);}
           .discover-phases .phase-card.phase-go{border-left-color:var(--lime);text-align:left !important;}
         }
+        @media (max-width: 540px) {
+          .bau .a4{flex-direction:column;gap:12px !important;width:100%;padding:0 20px;}
+          .bau .a4 a,.bau .a4 button{width:100%;}
+        }
+        @media (max-height: 680px) {
+          .landing-hero{padding-bottom:calc(1.5rem + var(--safe-bottom));}
+          .landing-hero .a5{display:none !important;}
+          .landing-hero h1{font-size:clamp(48px,12vmin,84px) !important;}
+        }
       `}</style>
 
       <div className="bau">
         {/* NAV */}
-        <nav className="landing-nav" style={{position:"fixed",top:0,left:0,right:0,zIndex:100,display:"grid",gridTemplateColumns:"auto 1fr auto",alignItems:"center",gap:32,padding:"20px 56px",minHeight:88,paddingTop:"max(20px, env(safe-area-inset-top))"}}>
+        <nav className="landing-nav">
           <div style={{position:"absolute",inset:0,background:"linear-gradient(to bottom,rgba(28,45,90,.92),transparent)",pointerEvents:"none"}}/>
           <div style={{display:"flex",alignItems:"center",position:"relative",zIndex:1}}>
             <BauLogo size="landing" tone="dark" />
@@ -304,10 +318,10 @@ export default function Landing() {
         </nav>
 
         {/* HERO */}
-        <section style={{height:"100vh",display:"flex",alignItems:"center",justifyContent:"center",position:"relative",overflow:"hidden"}}>
+        <section className="landing-hero">
           <div style={{position:"absolute",inset:0,background:"radial-gradient(ellipse at 30% 60%,rgba(40,170,226,.15),transparent 60%),radial-gradient(ellipse at 80% 20%,rgba(219,166,49,.1),transparent 50%),#1C2D5A"}}/>
           {/* Content renders FIRST */}
-          <div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center",zIndex:999,pointerEvents:"none"}}>
+          <div className="hero-content">
             <div style={{textAlign:"center",pointerEvents:"all"}}>
               <p className="a1" style={{fontSize:11,letterSpacing:".5em",textTransform:"uppercase",color:"var(--sky)",marginBottom:24,padding:"0 16px"}}>Bay Atlantic University</p>
               <h1 className="serif a2" style={{fontSize:"clamp(48px,12vw,112px)",fontWeight:800,lineHeight:.9,letterSpacing:"-.02em",marginBottom:12,color:"#fff",textShadow:"0 2px 20px rgba(0,0,0,.8)"}}>
@@ -446,7 +460,7 @@ export default function Landing() {
             </div>
             <p style={{maxWidth:340,fontSize:14,lineHeight:1.8,color:"rgba(28,45,90,.65)"}}>Built for Bay Atlantic University. Meet people for rides, study sessions, hangouts, and getting around DC.</p>
           </div>
-          <div className="feat-grid" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(260px,1fr))",gap:2,background:"rgba(28,45,90,.08)"}}>
+          <div className="feat-grid" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,260px),1fr))",gap:2,background:"rgba(28,45,90,.08)"}}>
             {[
               {n:"01",icon:<svg viewBox="0 0 48 48" fill="none" style={{width:48,height:48,marginBottom:24}}><circle cx="24" cy="24" r="20" stroke="#F15B47" strokeWidth="1.5"/><path d="M16 24 Q24 12 32 24 Q24 36 16 24Z" fill="#F15B47" opacity=".3"/><circle cx="24" cy="24" r="4" fill="#F15B47"/></svg>,title:"University Verified",body:"Only @stu.bau.edu and @bau.edu emails. Every profile is a real BAU student or staff member."},
               {n:"02",icon:<svg viewBox="0 0 48 48" fill="none" style={{width:48,height:48,marginBottom:24}}><path d="M8 36 L24 12 L40 36" stroke="#DBA631" strokeWidth="1.5"/><path d="M14 28 L34 28" stroke="#DBA631" strokeWidth="1.5"/><circle cx="24" cy="12" r="3" fill="#DBA631"/></svg>,title:"Campus Connections",body:"Connect with classmates for friendship, collaboration, and everyday campus plans."},

@@ -313,7 +313,7 @@ function ConnectionsPage() {
       </div>
 
       {confirmId && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center px-4">
+        <div className="dialog-overlay dialog-centered fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
           <div className="bg-white rounded-3xl p-6 w-full max-w-sm shadow-xl">
             <h2 className="text-lg font-bold text-gray-900 mb-2">Unfollow?</h2>
             <p className="text-gray-500 text-sm mb-6">You can send a follow request again later.</p>

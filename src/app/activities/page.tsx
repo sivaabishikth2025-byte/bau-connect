@@ -228,9 +228,9 @@ export default function ActivitiesPage() {
       </div>
 
       {showCreate && (
-        <div className="fixed inset-0 bg-black/50 z-[60] flex items-end md:items-center justify-center p-0 md:p-4">
+        <div className="dialog-overlay dialog-sheet fixed inset-0 bg-black/50 z-[60] flex items-end md:items-center justify-center">
           <div
-            className="bg-white rounded-t-3xl md:rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 shadow-xl"
+            className="bg-white rounded-t-3xl md:rounded-3xl w-full max-w-lg overflow-y-auto p-6 shadow-xl"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-4">

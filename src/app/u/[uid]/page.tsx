@@ -79,9 +79,9 @@ export default function FullProfile() {
   const photos = profile.photos?.length ? profile.photos : [profile.photoURL];
 
   return (
-    <div className="min-h-screen bg-gray-50 app-bottom-pad">
-      <div className="fixed left-4 z-20" style={{ top: "calc(1rem + env(safe-area-inset-top, 0px))" }}>
-        <button onClick={() => router.back()}
+    <div className="min-h-screen bg-gray-50 pb-[calc(7.25rem+var(--safe-bottom))]">
+      <div className="fixed left-[calc(1rem+var(--safe-left))] z-20" style={{ top: "calc(1rem + var(--safe-top))" }}>
+        <button aria-label="Go back" onClick={() => router.back()}
           className="bg-white/90 backdrop-blur rounded-full p-2.5 shadow-md hover:bg-white transition">
           <ArrowLeft size={20} className="text-primary" />
         </button>
@@ -173,7 +173,7 @@ export default function FullProfile() {
       </div>
 
       {!isSelf && (
-        <div className="fixed bottom-0 left-0 right-0 z-20 flex justify-center gap-3 py-5 px-4"
+        <div className="fixed bottom-0 left-0 right-0 z-20 flex justify-center gap-3 pt-5 pb-[calc(1.25rem+var(--safe-bottom))] pl-[calc(1rem+var(--safe-left))] pr-[calc(1rem+var(--safe-right))]"
           style={{ background: "linear-gradient(to top, rgba(244,247,255,1) 70%, transparent)" }}>
           {followState === "following" && matchId ? (
             <Link

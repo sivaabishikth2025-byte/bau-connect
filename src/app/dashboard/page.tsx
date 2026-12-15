@@ -182,8 +182,8 @@ export default function Dashboard() {
         )}
 
         {showFilter && (
-          <div className="fixed inset-0 bg-black/40 z-50 flex items-end justify-center" onClick={() => setShowFilter(false)}>
-            <div className="bg-white rounded-t-3xl p-6 w-full max-w-md max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+          <div className="dialog-overlay fixed inset-0 bg-black/40 z-50 flex items-end justify-center" onClick={() => setShowFilter(false)}>
+            <div className="bg-white rounded-t-3xl p-6 w-full max-w-md overflow-y-auto" onClick={e => e.stopPropagation()}>
               <h2 className="text-lg font-bold text-gray-900 mb-1">Looking for</h2>
               <p className="text-gray-500 text-sm mb-4">Filter people by what they&apos;re open to</p>
               <button onClick={() => applyFilter("Everyone")}

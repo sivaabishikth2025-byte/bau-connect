@@ -475,8 +475,8 @@ export default function AdminPage() {
       </div>
 
       {showCreate && (
-        <div className="fixed inset-0 bg-black/50 z-[60] flex items-end md:items-center justify-center p-0 md:p-4">
-          <div className="bg-white rounded-t-3xl md:rounded-3xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-6">
+        <div className="dialog-overlay dialog-sheet fixed inset-0 bg-black/50 z-[60] flex items-end md:items-center justify-center">
+          <div className="bg-white rounded-t-3xl md:rounded-3xl w-full max-w-lg overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-xl font-black">Add volunteer requirement</h2>
               <button onClick={() => { setShowCreate(false); resetVolForm(); }} className="p-2 text-gray-400"><X size={20} /></button>
@@ -515,8 +515,8 @@ export default function AdminPage() {
       )}
 
       {openApp && (
-        <div className="fixed inset-0 bg-black/50 z-[70] flex items-end md:items-center justify-center p-0 md:p-4">
-          <div className="bg-white rounded-t-3xl md:rounded-3xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-6">
+        <div className="dialog-overlay dialog-sheet fixed inset-0 bg-black/50 z-[70] flex items-end md:items-center justify-center">
+          <div className="bg-white rounded-t-3xl md:rounded-3xl w-full max-w-lg overflow-y-auto p-6">
             <div className="flex justify-between mb-3">
               <div>
                 <p className="text-[11px] font-bold uppercase text-sky">Application</p>

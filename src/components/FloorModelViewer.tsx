@@ -45,13 +45,13 @@ export default function FloorModelViewer({ floor, onClose }: { floor: string; on
     <dialog ref={dialog} onCancel={onClose} onClick={e => {
       if (e.target === dialog.current) onClose();
     }} aria-labelledby="floor-model-title"
-      className="w-[calc(100%-2rem)] max-w-5xl rounded-3xl p-0 shadow-2xl backdrop:bg-black/60">
+      className="floor-dialog max-w-5xl rounded-3xl p-0 shadow-2xl backdrop:bg-black/60">
       <div className="bg-white p-4 sm:p-6">
         <div className="flex items-center justify-between gap-4">
           <h2 id="floor-model-title" className="text-xl font-bold text-primary">{label}</h2>
           <button autoFocus onClick={onClose} className="rounded-xl px-4 py-2 bg-gray-100 font-semibold">Close</button>
         </div>
-        <div className="relative mt-4 rounded-2xl bg-slate-100 overflow-hidden" style={{ height: "min(65vh, 600px)" }}>
+        <div className="relative mt-4 rounded-2xl bg-slate-100 overflow-hidden" style={{ height: "min(58dvh, 600px)" }}>
           {ready && !error && createElement("model-viewer", {
             ref: viewer,
             src: "/models/bau-floor-" + floor + ".glb",

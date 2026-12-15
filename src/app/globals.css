@@ -4,6 +4,20 @@
 
 * { box-sizing: border-box; }
 
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --visible-height: 100vh;
+  --visible-top: 0px;
+  --visible-safe-top: max(0px, calc(var(--safe-top) - var(--visible-top)));
+}
+
+@supports (height: 100dvh) {
+  :root { --visible-height: 100dvh; }
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   width: 100%;
@@ -17,16 +31,87 @@ body {
   max-width: 100%;
   overflow-x: clip;
   position: relative;
-  /* Keep every page's normal-flow header below the iPhone status bar. */
-  padding-top: env(safe-area-inset-top, 0px);
+  padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
 }
 
 .min-h-screen {
-  min-height: calc(100vh - env(safe-area-inset-top, 0px));
+  min-height: calc(100vh - var(--safe-top));
+  min-height: calc(100dvh - var(--safe-top));
 }
 
 .chat-viewport {
-  height: calc(100dvh - env(safe-area-inset-top, 0px));
+  position: fixed;
+  top: calc(var(--visible-top) + var(--visible-safe-top));
+  left: var(--safe-left);
+  right: var(--safe-right);
+  height: calc(var(--visible-height) - var(--visible-safe-top));
+}
+
+.app-nav {
+  padding-inline: var(--safe-left) var(--safe-right);
+  padding-bottom: var(--safe-bottom);
+}
+
+.nav-sheet {
+  --sheet-bottom: calc(4.25rem + var(--safe-bottom));
+  bottom: var(--sheet-bottom);
+  left: calc(.75rem + var(--safe-left));
+  right: calc(.75rem + var(--safe-right));
+  max-height: calc(100dvh - var(--sheet-bottom) - var(--safe-top) - .75rem);
+}
+
+.dialog-overlay {
+  top: var(--visible-top);
+  bottom: auto;
+  height: var(--visible-height);
+  padding: var(--visible-safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+.dialog-overlay > div {
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dialog-centered {
+  padding: calc(.75rem + var(--visible-safe-top)) calc(1rem + var(--safe-right))
+    calc(.75rem + var(--safe-bottom)) calc(1rem + var(--safe-left));
+}
+
+.floor-dialog {
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  width: calc(100% - var(--safe-left) - var(--safe-right) - 2rem);
+  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 2rem);
+  overflow-y: auto;
+}
+
+@media (min-width: 768px) {
+  .app-nav {
+    top: var(--safe-top);
+    padding-bottom: 0;
+    container-type: inline-size;
+  }
+  .app-nav .nav-label {
+    display: none;
+  }
+  .nav-dropdown {
+    max-height: calc(100dvh - var(--safe-top) - 5rem - var(--safe-bottom));
+  }
+  .dialog-sheet {
+    padding: calc(1rem + var(--visible-safe-top)) calc(1rem + var(--safe-right))
+      calc(1rem + var(--safe-bottom)) calc(1rem + var(--safe-left));
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .app-nav .bau-logo-nav {
+    max-width: 10rem !important;
+  }
+}
+
+/* Use the width left after the camera insets to decide if labels fit. */
+@container (min-width: 48rem) {
+  .app-nav .nav-label { display: inline; }
 }
 
 /* Scrolled cards and dialogs must not show through the status-bar region. */
@@ -34,7 +119,7 @@ body::before {
   content: "";
   position: fixed;
   inset: 0 0 auto;
-  height: env(safe-area-inset-top, 0px);
+  height: var(--safe-top);
   background: #1C2D5A;
   z-index: 1000;
   pointer-events: none;
@@ -49,7 +134,7 @@ select {
 }
 
 /* iOS Safari zooms inputs under 16px — keep forms readable at default zoom */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) {
   input,
   textarea,
   select {
@@ -67,11 +152,11 @@ select {
 
 /* Clearance above fixed mobile bottom nav + home indicator */
 .app-bottom-pad {
-  padding-bottom: calc(7.25rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(7.25rem + var(--safe-bottom));
 }
 @media (min-width: 768px) {
   .app-bottom-pad {
-    padding-bottom: 0;
+    padding-bottom: var(--safe-bottom);
   }
 }
 

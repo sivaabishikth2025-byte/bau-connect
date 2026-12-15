@@ -170,7 +170,7 @@ export default function Login() {
 
       {/* Forgot password modal */}
       {showReset && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
+        <div className="dialog-overlay dialog-centered fixed inset-0 bg-black/40 flex items-center justify-center z-50">
           <div className="bg-white rounded-3xl shadow-xl p-8 w-full max-w-sm">
             <h2 className="text-xl font-black text-primary mb-1">Reset Password</h2>
             <p className="text-gray-400 text-sm mb-5">Enter your email and we'll send you a reset link.</p>

@@ -413,8 +413,8 @@ export default function VolunteersPage() {
       </div>
 
       {applyJob && (
-        <div className="fixed inset-0 bg-black/50 z-[60] flex items-end md:items-center justify-center p-0 md:p-4">
-          <div className="bg-white rounded-t-3xl md:rounded-3xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-6">
+        <div className="dialog-overlay dialog-sheet fixed inset-0 bg-black/50 z-[60] flex items-end md:items-center justify-center">
+          <div className="bg-white rounded-t-3xl md:rounded-3xl w-full max-w-lg overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="text-[11px] font-bold uppercase text-sky">Volunteer application</p>

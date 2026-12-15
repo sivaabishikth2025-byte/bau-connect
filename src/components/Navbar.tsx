@@ -94,12 +94,12 @@ export default function Navbar() {
   };
 
   const linkClass = (active: boolean) =>
-    `relative flex flex-1 flex-col md:flex-none md:flex-row items-center justify-center gap-0.5 md:gap-1 lg:gap-1.5 px-0.5 md:px-2 lg:px-2.5 py-1.5 min-h-[44px] md:min-h-0 min-w-0 md:shrink-0 rounded-2xl transition text-[10px] leading-tight md:text-[13px] lg:text-sm font-semibold whitespace-nowrap ${
+    `relative flex-1 flex-col md:flex-none md:flex-row items-center justify-center gap-0.5 md:gap-1 lg:gap-1.5 px-0.5 md:px-2 lg:px-2.5 py-1.5 min-h-[44px] md:min-w-[44px] min-w-0 md:shrink-0 rounded-2xl transition text-[10px] leading-tight md:text-[13px] lg:text-sm font-semibold whitespace-nowrap ${
       active ? "text-white bg-primary" : "text-gray-400 hover:text-primary hover:bg-light"
     }`;
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 w-full bg-white border-t border-gray-100 shadow-lg z-50 pb-[env(safe-area-inset-bottom)] md:top-0 md:bottom-auto md:border-t-0 md:border-b md:shadow-md md:h-20 md:pb-0">
+    <nav className="app-nav fixed bottom-0 left-0 right-0 w-full bg-white border-t border-gray-100 shadow-lg z-50 md:bottom-auto md:border-t-0 md:border-b md:shadow-md md:h-20 md:pb-0">
       <div className="max-w-screen-xl mx-auto flex h-full items-center justify-between px-0.5 md:px-6 py-1 md:py-0 w-full">
         <div className="hidden md:flex items-center shrink-0 min-w-0">
           <Link href="/landing" className="flex items-center shrink-0">
@@ -109,9 +109,9 @@ export default function Navbar() {
 
         <div className="flex items-stretch md:items-center gap-0 md:gap-0.5 lg:gap-1 flex-1 md:flex-none justify-around md:justify-end w-full md:w-auto min-w-0">
           {PRIMARY_LINKS.map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} title={label} className={linkClass(isActive(href))}>
+            <Link key={href} href={href} title={label} className={`flex ${linkClass(isActive(href))}`}>
               <Icon size={18} className="md:w-[18px] md:h-[18px] shrink-0" />
-              <span className="truncate max-w-full md:sr-only lg:not-sr-only">{label}</span>
+              <span className="truncate max-w-full nav-label">{label}</span>
             </Link>
           ))}
 
@@ -123,7 +123,7 @@ export default function Navbar() {
               className={`hidden md:flex ${linkClass(isActive(href))}`}
             >
               <Icon size={18} className="shrink-0" />
-              <span className="md:sr-only lg:not-sr-only">{label}</span>
+              <span className="nav-label">{label}</span>
               {showBadge && unread > 0 && (
                 <span className="absolute top-1 right-1 min-w-[14px] h-3.5 px-1 rounded-full bg-accent text-white text-[8px] font-black flex items-center justify-center">
                   {unread > 9 ? "9+" : unread}
@@ -136,7 +136,7 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setMenuOpen(o => !o)}
-              className={`w-full ${linkClass(moreActive)}`}
+              className={`flex w-full ${linkClass(moreActive)}`}
               aria-label="More"
               aria-expanded={menuOpen}
             >
@@ -148,7 +148,7 @@ export default function Navbar() {
                   </span>
                 )}
               </span>
-              <span className="md:sr-only lg:not-sr-only">More</span>
+              <span className="nav-label">More</span>
             </button>
 
             {menuOpen && (
@@ -159,8 +159,7 @@ export default function Navbar() {
                   aria-hidden
                   onClick={() => setMenuOpen(false)}
                 />
-                <div className="md:hidden fixed left-3 right-3 z-[100] rounded-2xl bg-white shadow-2xl border border-gray-100 overflow-hidden"
-                  style={{ bottom: "calc(4.25rem + env(safe-area-inset-bottom, 0px))" }}
+                <div className="nav-sheet md:hidden fixed z-[100] rounded-2xl bg-white shadow-2xl border border-gray-100 overflow-y-auto overscroll-contain"
                 >
                   <button type="button" onClick={() => go("/notifications")} className="w-full flex items-center gap-3 px-4 py-3.5 text-left active:bg-light">
                     <span className="relative">
@@ -205,7 +204,7 @@ export default function Navbar() {
                 </div>
 
                 {/* Desktop dropdown */}
-                <div className="hidden md:block absolute top-12 right-0 w-56 bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden z-[80]">
+                <div className="nav-dropdown hidden md:block absolute top-12 right-0 w-56 bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-y-auto overscroll-contain z-[80]">
                   <button type="button" onClick={() => go("/volunteers")} className="w-full flex items-center gap-3 px-4 py-3.5 text-left hover:bg-light transition">
                     <HandHeart size={18} className="text-primary" />
                     <span className="font-bold text-sm text-gray-900">Volunteer</span>

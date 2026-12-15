@@ -25,7 +25,7 @@ export default function Chat() {
   const [text, setText] = useState("");
   const [otherUser, setOtherUser] = useState<UserProfile | null>(null);
   const blocked = profile?.blockedUsers?.includes(otherUser?.uid || "") || otherUser?.blockedUsers?.includes(user?.uid || "") || (otherUser as any)?.hidden;
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
   const historyReady = useRef(false);
 
   useEffect(() => {
@@ -50,7 +50,6 @@ export default function Chat() {
       historyReady.current = true;
       const msgs = snap.docs.map(d => ({ id: d.id, ...d.data() } as Message));
       setMessages(msgs);
-      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
 
       // Mark unread messages as seen
       msgs.forEach(msg => {
@@ -62,6 +61,11 @@ export default function Chat() {
       });
     }, () => setError("This conversation is unavailable."));
   }, [matchId, user]);
+
+  useEffect(() => {
+    const list = messagesRef.current;
+    list?.scrollTo({ top: list.scrollHeight, behavior: "smooth" });
+  }, [messages]);
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -109,8 +113,8 @@ export default function Chat() {
   return (
     <div className="flex flex-col chat-viewport bg-gray-50">
       {/* Header */}
-      <div className="bg-white border-b border-gray-100 px-4 py-3 sm:py-4 flex items-center gap-3 shadow-sm">
-        <button onClick={() => router.back()} className="text-primary hover:opacity-70 transition shrink-0 p-1 -ml-1">
+      <div className="shrink-0 bg-white border-b border-gray-100 px-4 py-3 sm:py-4 flex items-center gap-3 shadow-sm">
+        <button aria-label="Go back" onClick={() => router.back()} className="text-primary hover:opacity-70 transition shrink-0 w-11 h-11 grid place-items-center -ml-2">
           <ArrowLeft size={22} />
         </button>
         {otherUser && (
@@ -125,10 +129,12 @@ export default function Chat() {
         )}
       </div>
 
-      {otherUser && <div className="bg-white px-4"><SafetyActions userId={otherUser.uid} /></div>}
-      {(error || blocked) && <p role="status" className="p-4 text-red-700">{blocked ? "This user is blocked. Messaging is disabled." : error}</p>}
+      <div className="max-h-[40%] shrink-0 overflow-y-auto overscroll-contain bg-white">
+        {otherUser && <div className="px-4"><SafetyActions userId={otherUser.uid} /></div>}
+        {(error || blocked) && <p role="status" className="p-4 text-red-700">{blocked ? "This user is blocked. Messaging is disabled." : error}</p>}
+      </div>
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 overscroll-contain">
+      <div ref={messagesRef} className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-3 overscroll-contain">
         {messages.length === 0 && (
           <p className="text-center text-gray-400 text-sm pt-8">
             Say hi to {otherUser?.name} 👋
@@ -163,13 +169,12 @@ export default function Chat() {
             </div>
           );
         })}
-        <div ref={bottomRef} />
       </div>
 
       {/* Input */}
       <form
         onSubmit={send}
-        className="bg-white border-t border-gray-100 px-4 py-3 flex items-center gap-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        className="shrink-0 bg-white border-t border-gray-100 px-4 py-3 flex items-center gap-3 pb-[max(0.75rem,var(--safe-bottom))]"
       >
         <input
           disabled={!!blocked}
@@ -178,10 +183,11 @@ export default function Chat() {
           onChange={e => setText(e.target.value)}
           placeholder="Type a message..."
           enterKeyHint="send"
-          className="flex-1 bg-gray-100 rounded-full px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+          className="flex-1 min-w-0 bg-gray-100 rounded-full px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
         />
         <button
           type="submit"
+          aria-label="Send message"
           className="w-11 h-11 bg-primary rounded-full flex items-center justify-center hover:bg-primary/90 transition flex-shrink-0"
         >
           <Send size={16} className="text-white" />
