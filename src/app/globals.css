@@ -85,6 +85,25 @@ body {
   overflow-y: auto;
 }
 
+.floor-dialog.floor-walkthrough {
+  width: min(68rem, calc(100% - var(--safe-left) - var(--safe-right)));
+  height: min(54rem, calc(var(--visible-height) - var(--visible-safe-top) - var(--safe-bottom)));
+  max-width: none;
+  max-height: none;
+  top: calc(var(--visible-top) + var(--visible-safe-top));
+  margin: auto;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 720px) and (min-height: 640px) {
+  .floor-dialog.floor-walkthrough {
+    width: min(68rem, calc(100% - var(--safe-left) - var(--safe-right) - 2rem));
+    height: min(54rem, calc(var(--visible-height) - var(--visible-safe-top) - var(--safe-bottom) - 2rem));
+    border-radius: 1.5rem;
+  }
+}
+
 @media (min-width: 768px) {
   .app-nav {
     top: var(--safe-top);
