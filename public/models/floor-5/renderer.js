@@ -32,6 +32,8 @@ void main(){
  vec2 xy=vec2(dot(delta,right),dot(delta,up))*magnification;
  if(walkMode)gl_Position=vec4(xy,d*1.0005-.04,d);
  else gl_Position=vec4(xy,d/45.,1.);
+ // Do not rasterize the thin oak slats from behind their opaque backing wall.
+ if(walkMode && floorFace<0. && eye.x < -floorFace)gl_Position=vec4(2.,2.,2.,1.);
  pigment=color;
  surface=floorFace;
  textUV=plaqueUV;
@@ -247,6 +249,7 @@ function buildSurface() {
   for (const f of scene) count += 3 * (f.v.length - 2);
   const flat = gpu ? new Float32Array(count * 9) : null;
   let i = 0;
+  const backingWalls = new Map(data.items.filter((o) => o.type === "wall").map((o) => [o.id, o.x]));
   for (const f of scene) {
     const normal = f.n;
     const intensity =
@@ -273,7 +276,9 @@ function buildSurface() {
         flat[i++] = (c[0] * occlusion) / 255;
         flat[i++] = (c[1] * occlusion) / 255;
         flat[i++] = (c[2] * occlusion) / 255;
-        flat[i++] = f.pane
+        flat[i++] = f.p === "Oak wall finish"
+          ? -backingWalls.get(f.id)
+          : f.pane
           ? f.topGlass
             ? 7
             : 5

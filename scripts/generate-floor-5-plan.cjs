@@ -50,6 +50,8 @@ put(
   box(24.78, 1.975, 6.42, 3.8, "#f3e8d5"),
   box(30.39, 3.39, 4.66, 6.62, "#f3e8d5"),
   box(30.68, 9.64, 4.1, 5.72, "#f6ebdc"),
+  box(22.645, 11.2, 2.21, 2.68, "#f3e8d5"),
+  box(26.25, 11.2, 2.22, 2.68, "#f3e8d5"),
   box(10.47, 11.76, 5.42, 1.52, "#e4f0f5")
 );
 for (const o of items) {
@@ -63,6 +65,9 @@ for (const o of items) {
     put(box(0, 0, v ? 0.09 : w, v ? d : 0.09, sky, 0.01, "#4e8da8", 2));
   } else if (t === "door") {
     put(box(0, 0, w, d, "#93613d", 0.004, "#946642", 2.4));
+  } else if (s === "dining" && t === "table") {
+    put(box(0, 0, w, d, c, 0.07, "#825030", 2));
+    for (const i of [-1, 0, 1]) put(box(0, (i * d) / 4, w - 0.08, 0.012, "#e0b683"));
   } else if (t === "chair" || t === "sofa") {
     const k =
       {
@@ -147,26 +152,21 @@ function plan(vertical) {
     );
   }
   label("Storage", 8.98, 3.24, vertical ? 48 : 40);
-  label("Storage", 3.24, vertical ? 9.61 : 10.08, vertical ? 48 : 40);
-  label("Kitchen", 10.19, 7.85, vertical ? 49 : 43, teal);
+  label("Storage", 3.04, vertical ? 9.51 : 9.18, vertical ? 48 : 40);
+  label("Kitchen", 8.98, 7.85, vertical ? 35 : 43, teal);
   label("Central lounge", vertical ? 18.28 : 17.79, vertical ? 8.37 : 9.55, vertical ? 46 : 42);
   label("Stage", 20.15, 6.87, 34, "#864b22");
   label("Elevators", vertical ? 17.34 : 17.75, vertical ? 10.31 : 11.04, 37, "#375d87");
   for (const x of [15.46, 20.04]) label("Stairs", x, vertical ? 10.62 : 11.08, vertical ? 34 : 27, "#286b69");
   label("Meeting room", 24.84, 1.99, vertical ? 38 : 38);
-  label("East commons", 24.83, 7.88, vertical ? 48 : 40);
+  label("East commons", vertical ? 23.07 : 24.83, vertical ? 6.96 : 7.55, vertical ? 48 : 40);
   label("TV lounge", 30.31, 3.41, vertical ? 30 : 36);
   label("Office", 29.604, 10.56, 30);
   // Keep numbers upright and separate from the room names in both orientations.
-  // The two small rooms flank the reception desk. Point to them from the aisle.
-  function room(number, x, y, pointer = false) {
+  function room(number, x, y) {
     const [u, v] = center(x, y);
-    const tip = pointer
-      ? `<path d="${vertical ? "M58 -15V15L78 0Z" : "M-15 29H15L0 49Z"}" fill="${ink}"/>`
-      : "";
     labels.push(
       `<g id="room-${number}" transform="translate(${u} ${v})">` +
-        tip +
         box(0, 0, 1.22, 0.64, "white", 0.13, ink, 4) +
         `<text y="16" text-anchor="middle" fill="${ink}" font-family="Arial, sans-serif" font-size="47" font-weight="bold">${number}</text></g>`
     );
@@ -175,8 +175,8 @@ function plan(vertical) {
   room(503, vertical ? 30.48 : 30.31, 1.02);
   room(504, 29.47, 8.01);
   room(505, vertical ? 30.2 : 29.604, vertical ? 10.56 : 9.86);
-  room(506, 27.17, vertical ? 10.72 : 11.01, true);
-  room(507, 23.36, vertical ? 10.79 : 11.08, true);
+  room(506, 26.37, vertical ? 10.84 : 10.49);
+  room(507, vertical ? 22.33 : 22.64, vertical ? 10.84 : 10.49);
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" width="' +
     width +

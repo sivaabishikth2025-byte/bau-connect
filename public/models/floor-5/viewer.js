@@ -3,7 +3,9 @@ const flatView = el("flat"),
   cancels = [];
 const cameraAreas = {
   // Heading, tilt, approximate visible width and eye-level pitch
-  kitchen: [-5, 44, 8.2, 9],
+  kitchen: [-5, 65, 8.2, 15],
+  room506: [175, 63, 4.4, 19],
+  room507: [-175, 63, 4.4, 19],
   stage: [-61, 29, 5.6, 11],
   commons: [-12, 40, 7.68, 21],
   easttv: [-10, 36, 5.72, 9],
