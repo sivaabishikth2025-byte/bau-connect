@@ -1,0 +1,83 @@
+name: BAU Connect iOS preflight
+
+on:
+  push:
+    branches: [check/ios-101]
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      CAPACITOR_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Prepare the native project
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/cap sync ios
+      - name: Compile the unsigned iPhone release and check its identity
+        run: |
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/Device" CODE_SIGNING_ALLOWED=NO build
+          python3 - <<'PY'
+          import json, os, pathlib, plistlib
+          app = pathlib.Path(os.environ["RUNNER_TEMP"]) / "Device/Build/Products/Release-iphoneos/App.app"
+          info = plistlib.loads((app / "Info.plist").read_bytes())
+          assert info["CFBundleIdentifier"] == "com.baustudentconnect.app"
+          assert (info["CFBundleShortVersionString"], info["CFBundleVersion"]) == ("1.0.1", "3")
+          assert tuple(map(int, info["DTPlatformVersion"].split("."))) >= (27, 1)
+          for orientation in ("Portrait", "LandscapeLeft", "LandscapeRight"):
+              assert "UIInterfaceOrientation" + orientation in info["UISupportedInterfaceOrientations"]
+          config = json.loads((app / "capacitor.config.json").read_text())
+          assert config["server"]["url"] == "https://baustudentconnect.com"
+          assert (app / "public/index.html").is_file()
+          print("Verified BAU Connect 1.0.1 (3), iOS", info["DTPlatformVersion"], "and all three iPhone orientations")
+          PY
+      - name: Compile for iOS Simulator
+        run: |
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App \
+            -configuration Release -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/Simulator" CODE_SIGNING_ALLOWED=NO build
+      - name: Launch fresh installs on iPhone Duo and iPhone 18 Pro
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess, time
+          def sim(*args):
+              return subprocess.check_output(["xcrun", "simctl", *args], text=True).strip()
+          app = pathlib.Path(os.environ["RUNNER_TEMP"]) / "Simulator/Build/Products/Release-iphonesimulator/App.app"
+          bundle = "com.baustudentconnect.app"
+          runtimes = json.loads(sim("list", "runtimes", "-j"))["runtimes"]
+          ios = sorted((r for r in runtimes if r["isAvailable"] and r["name"].startswith("iOS 27.")),
+                       key=lambda r: tuple(map(int, r["version"].split("."))), reverse=True)
+          for name in ["iPhone Duo", "iPhone 18 Pro"]:
+              targets = [(r, d) for r in ios for d in r.get("supportedDeviceTypes", []) if d["name"] == name]
+              if not targets:
+                  print("::warning::No compatible simulator installed for", name, "on", [r["name"] for r in ios])
+                  continue
+              runtime, model = targets[0]
+              device = sim("create", "BAU " + name, model["identifier"], runtime["identifier"])
+              try:
+                  sim("bootstatus", device, "-b")
+                  sim("install", device, str(app))
+                  pid = int(sim("launch", device, bundle).split(":")[-1].strip())
+                  time.sleep(8)
+                  os.kill(pid, 0)
+                  print("Launched", name, runtime["name"], "and stayed running for 8 seconds")
+              finally:
+                  subprocess.run(["xcrun", "simctl", "shutdown", device], check=False)
+                  sim("delete", device)
+          PY
