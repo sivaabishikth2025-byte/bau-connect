@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { applyActionCode, confirmPasswordReset, reload, verifyPasswordResetCode } from "firebase/auth";
+import { applyActionCode, confirmPasswordReset, verifyPasswordResetCode } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { refreshVerifiedSession } from "@/lib/verifiedSession";
 import { isAppleDevice } from "@/lib/google-maps";
 import { isNativeApp } from "@/lib/native";
 import Link from "next/link";
@@ -44,9 +45,9 @@ export default function AuthActionPage() {
       const finish = async (applied: boolean) => {
         await auth.authStateReady();
         const user = auth.currentUser;
-        if (user) await reload(user).catch(() => {});
+        const verified = user && await refreshVerifiedSession(auth, user);
         // Outlook Safe Links can pre-open the link and consume the code; the account is still verified.
-        if (!applied && !user?.emailVerified) {
+        if (!applied && !verified) {
           setStatus("error");
           setMessage("This verification link is invalid or has already been used. If you already verified, open BAU Connect and sign in.");
           setAppUrl(openAppUrl());
@@ -59,12 +60,18 @@ export default function AuthActionPage() {
           setMessage("Your email is verified. Tap below to go back to the BAU Connect app.");
           return;
         }
-        setMessage(user
+        setMessage(verified
           ? "Your email is verified. Taking you into BAU Connect..."
           : "Your email is verified. You can sign in to BAU Connect now.");
-        setTimeout(() => router.replace(user ? "/" : "/login"), 1500);
+        setTimeout(() => router.replace(verified ? "/" : "/login"), 1500);
       };
-      applyActionCode(auth, oobCode).then(() => finish(true), () => finish(false));
+      applyActionCode(auth, oobCode)
+        .then(() => finish(true), () => finish(false))
+        .catch(() => {
+          setStatus("error");
+          setMessage("We couldn’t refresh your sign-in. Return to BAU Connect and sign in to check your email status.");
+          setAppUrl(openAppUrl());
+        });
       return;
     }
 

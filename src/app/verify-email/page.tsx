@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { reload, signOut } from "firebase/auth";
+import { signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { sendVerificationEmail } from "@/lib/verificationEmail";
+import { refreshVerifiedSession } from "@/lib/verifiedSession";
 
 export default function VerifyEmail() {
   const router = useRouter();
@@ -12,18 +13,37 @@ export default function VerifyEmail() {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
 
-  // Students often verify in a browser (e.g. from Outlook) and then switch back; pick that up silently.
-  useEffect(() => {
-    const silentCheck = async () => {
-      if (document.visibilityState !== "visible") return;
+  // Returning from Outlook can fire focus and visibilitychange together.
+  const inFlight = useRef(false);
+  const checkVerification = useCallback(async (manual: boolean) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setChecking(true);
+    if (manual) setError("");
+    try {
       await auth.authStateReady();
       const user = auth.currentUser;
       if (!user) {
         router.replace("/login");
         return;
       }
-      await reload(user).catch(() => {});
-      if (auth.currentUser?.emailVerified) router.replace("/");
+      if (await refreshVerifiedSession(auth, user)) {
+        router.replace("/");
+      } else if (manual) {
+        setMsg("");
+        setError("Not verified yet. Check your inbox and spam folder, then try again.");
+      }
+    } catch {
+      setError("We couldn't check your email status. Please try again in a moment.");
+    } finally {
+      inFlight.current = false;
+      setChecking(false);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    const silentCheck = () => {
+      if (document.visibilityState === "visible") void checkVerification(false);
     };
     silentCheck();
     document.addEventListener("visibilitychange", silentCheck);
@@ -32,31 +52,7 @@ export default function VerifyEmail() {
       document.removeEventListener("visibilitychange", silentCheck);
       window.removeEventListener("focus", silentCheck);
     };
-  }, [router]);
-
-  const checkVerification = async () => {
-    setChecking(true);
-    setError("");
-    try {
-      const user = auth.currentUser;
-      if (!user) {
-        router.replace("/login");
-        return;
-      }
-      await reload(user);
-      if (auth.currentUser?.emailVerified) {
-        await auth.currentUser.getIdToken(true);
-        router.replace("/");
-      } else {
-        setMsg("");
-        setError("Not verified yet. Check your inbox and spam folder, then try again.");
-      }
-    } catch {
-      setError("We couldn't check your email verification right now. Please try again.");
-    } finally {
-      setChecking(false);
-    }
-  };
+  }, [checkVerification]);
 
   const resend = async () => {
     setResending(true);
@@ -92,7 +88,7 @@ export default function VerifyEmail() {
         {error && <p className="text-sm text-red-500 mb-4">{error}</p>}
 
         <button
-          onClick={checkVerification}
+          onClick={() => checkVerification(true)}
           disabled={checking}
           className="w-full bg-primary text-white rounded-2xl py-3 font-semibold hover:bg-primary/90 transition mb-3 disabled:opacity-60"
         >

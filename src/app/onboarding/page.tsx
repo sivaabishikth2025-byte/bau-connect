@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { refreshVerifiedSession } from "@/lib/verifiedSession";
 import { uploadToCloudinary } from "@/lib/cloudinary";
 import { useAuth } from "@/context/AuthContext";
 import { INTERESTS, OPEN_TO, APP_NAME } from "@/lib/constants";
@@ -56,8 +57,21 @@ export default function Onboarding() {
     if (openTo.length < 1) return setError("Pick at least one way you want to connect.");
     setLoading(true);
     try {
-      const uid = auth.currentUser!.uid;
+      await auth.authStateReady();
+      const user = auth.currentUser;
+      if (!user) return setError("Your session has ended. Please sign in again.");
+      // Refresh once for the whole batch, including forms left open while
+      // the email link was verified in Outlook or another browser.
+      try {
+        if (!(await refreshVerifiedSession(auth, user))) {
+          return setError("Open the verification link sent to " + user.email + ", then tap Join again. Keep this form open.");
+        }
+      } catch {
+        return setError("We couldn’t refresh your sign-in. Keep this form open and tap Join again in a moment.");
+      }
+      const { uid, email } = user;
       const uploadedURLs = await Promise.all(photos.map(p => uploadToCloudinary(p)));
+      if (auth.currentUser !== user) return setError("Your sign-in changed. Please sign in again.");
       await setDoc(doc(db, "users", uid), {
         uid,
         name,
@@ -71,7 +85,7 @@ export default function Onboarding() {
         photoURL: uploadedURLs[0],
         photos: uploadedURLs,
         gallery: [],
-        email: auth.currentUser!.email,
+        email,
         blockedUsers: [],
         createdAt: serverTimestamp(),
       });
@@ -168,7 +182,7 @@ export default function Onboarding() {
             </div>
           </div>
 
-          {error && <p className="text-red-500 text-sm">{error}</p>}
+          {error && <p role="alert" className="text-red-500 text-sm">{error}</p>}
 
           <button type="submit" disabled={loading}
             className="w-full bg-primary text-white rounded-2xl py-3 font-semibold hover:bg-primary/90 transition disabled:opacity-60">
