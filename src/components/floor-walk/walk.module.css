@@ -1,0 +1,126 @@
+.walk, .tools, .tools label, .tools button, .bar, .modes, .bar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.walk {
+  position: absolute;
+  inset: 0;
+  flex-direction: column;
+  align-items: stretch;
+  user-select: none;
+  -webkit-user-select: none;
+  color: #1c2d5a;
+}
+.tools {
+  padding: 4px 14px 12px;
+  gap: 8px;
+  justify-content: flex-start;
+  background: white;
+}
+.tools label, .tools button {
+  height: 44px;
+  border-radius: 13px;
+  background: #f1f5fa;
+}
+.tools button { width: 44px; }
+.tools label {
+  position: relative;
+  flex: 1;
+  max-width: 320px;
+  min-width: 0;
+}
+.tools label svg { pointer-events: none; position: absolute; left: 11px; }
+.tools label svg:last-child { left: auto; right: 10px; }
+.tools select {
+  appearance: none;
+  width: 100%;
+  height: 100%;
+  padding: 0 32px 0 36px;
+  font-size: 16px;
+  font-weight: 650;
+  border-radius: 13px;
+  text-overflow: ellipsis;
+  color: inherit;
+  background: transparent;
+}
+.view { min-height: 0; flex: 1; position: relative; overflow: hidden; }
+.view [data-view], .message {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.view [data-view], .pad, .locator { touch-action: none; cursor: grab; }
+.view [data-view]:active, .pad:active { cursor: grabbing; }
+.view [data-view]:focus-visible { outline-offset: -3px; }
+.message {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  padding: 15px;
+  text-align: center;
+  background: #f1f5fa;
+}
+.locator {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  border-radius: 10px;
+  background: white;
+  box-shadow: 0 3px 13px #15244032;
+  padding: 4px;
+  cursor: pointer;
+}
+.locator canvas { width: clamp(114px, 34vw, 208px); height: auto; pointer-events: none; }
+.pad {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  width: clamp(99px, 28vw, 122px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #fffc;
+  box-shadow: 0 4px 20px #10365734;
+  background: #102e58a8;
+  color: white;
+}
+.pad svg, .pad span { position: absolute; pointer-events: none; }
+.pad svg { width: 20%; height: 20%; }
+.pad svg:nth-child(1) { top: 2%; left: 40%; }
+.pad svg:nth-child(2) { right: 2%; top: 40%; }
+.pad svg:nth-child(3) { bottom: 2%; left: 40%; }
+.pad svg:nth-child(4) { left: 2%; top: 40%; }
+.pad span { inset: 31%; border-radius: 50%; background: white; box-shadow: 0 2px 6px #14244345; }
+.bar { flex-direction: column; padding: 9px 12px 12px; gap: 8px; color: #1c2d5a; }
+.bar p { font-size: 13px; text-align: center; color: #55657e; }
+.modes {
+  background: #edf2f8;
+  padding: 4px;
+  border-radius: 17px;
+  gap: 3px;
+  width: min(100%, 440px);
+}
+.modes button {
+  flex: 1;
+  gap: 6px;
+  border-radius: 13px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.modes [aria-pressed="true"] { background: #1c2d5a; color: white; box-shadow: 0 2px 4px #12284b20; }
+@media (max-height: 500px) {
+  .bar { padding: 4px 8px; }
+  .bar p { display: none; }
+  .tools { padding: 2px 8px 6px; }
+  .pad { width: 88px; left: 10px; bottom: 10px; }
+  .locator { left: auto; top: 8px; right: 8px; }
+  .locator canvas { width: 120px; }
+}
+@media (max-height: 500px) and (min-width: 540px) {
+  .tools { padding-right: 49%; height: 56px; }
+  .bar[data-walking] { position: absolute; top: 0; right: 0; width: 48%; height: 56px; }
+}
