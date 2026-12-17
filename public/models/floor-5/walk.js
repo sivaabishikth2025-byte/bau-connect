@@ -7,9 +7,11 @@ let stick = { x: 0, z: 0 },
   previousTime = 0,
   transition = 0;
 const presets = {
-  kitchen: [10.166, 7.238, 4.45, 7.113, 8.395, -70],
+  kitchen: [10.166, 7.238, 4.45, 8.55, 7.32, -99],
   stage: [20.13, 6.7, 6.05, 17.69, 8.34, -65],
-  commons: [24.92, 7.13, 4.27, 24.89, 9.795, 0],
+  commons: [24.92, 7.13, 4.27, 24.89, 8.16, 0],
+  room506: [26.25, 11.2, 4.2, 26.61, 9.44, 168],
+  room507: [22.64, 11.2, 4.2, 22.30, 9.44, -170],
   easttv: [30.47, 1.58, 5.12, 30.56, 3.76, 2],
   lifts: [17.749, 12.18, 5.34, 17.749, 8.095, 180],
 
@@ -49,7 +51,7 @@ function safe(x, z) {
   for (const o of obstructors) {
     const dx = x - o.x,
       dz = z - o.z;
-    const gap = o.type === "wall" ? 0.085 : o.type === "door" ? 0.031 : 0.055;
+    const gap = o.type === "wall" || o.type === "door" ? 0.085 : 0.055;
     if (o.type === "ottoman" || o.style === "roundGlass") {
       if (hypot(dx, dz) < o.w / 2 + gap) return false;
       continue;

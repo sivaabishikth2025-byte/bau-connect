@@ -175,7 +175,7 @@ function atan(x) {
   return Math.atan(x) / R;
 }
 
-// The floor plan and door angles come from the vector drawing. Elevations are illustrative.
+// The walking view and cutaway share one footprint. Elevations are illustrative.
 const floorBounds = [
   [-0.065, -0.065],
   [32.865, -0.065],
@@ -728,12 +728,12 @@ function fitout(o) {
   }
 }
 
-function eastDoor(o) {
+function roomEntrance(o) {
   const B = prism,
-    h = preview ? 0.908 : 2.119,
+    h = preview ? 0.93 : o.h,
     H = preview ? 1.12 : 2.7;
   const w = o.w,
-    d = 0.044,
+    d = o.d,
     jamb = "#905b37",
     oak = "#c88d5b",
     steel = "#8d9798";
@@ -742,8 +742,7 @@ function eastDoor(o) {
   B(0, 0, w, d, 0.01, h - 0.01, "#8c5837", 0.002);
   for (const side of [-1, 1]) {
     B(0, side * 0.022, w - 0.009, 0.004, 0.016, h - 0.014, oak);
-    const hw = 0.15,
-      winY = h * 0.565,
+    const winY = h * 0.565,
       winH = h * 0.28;
     B(0, side * 0.026, w * 0.675, 0.006, winY - 0.019, winH + 0.038, "#956740");
     B(0, side * 0.03, w * 0.645, 0.005, winY - 0.008, winH + 0.014, "#505b5d");
@@ -757,17 +756,20 @@ function eastDoor(o) {
     B(w / 2, 0, 0.031, 0.031, h * y - 0.042, 0.084, "#525b5e", 0.014);
     B(w / 2, 0, 0.032, 0.032, h * y - 0.006, 0.012, "#c7c8c6", 0.014);
   }
-  // Stationary jambs and header are kept in world alignment when the leaf is angled.
-  startItem({ ...o, x: o.jambX, z: 0, angle: 0 });
+  // The frame follows the wall independently of the open leaf.
+  const { span, pin, swing } = o.frame;
+  startItem({ ...o, ...o.frame });
   part = "Lining";
-  for (const z of [o.leftZ + 0.012, o.rightZ - 0.012]) {
+  for (const z of [0.012 - span / 2, span / 2 - 0.012]) {
     B(0, z, 0.137, 0.032, 0.002, h + 0.041, jamb);
     for (const side of [-1, 1]) B(side * 0.066, z, 0.013, 0.048, 0.003, h + 0.049, "#ac7850");
   }
-  B(0, (o.leftZ + o.rightZ) / 2, 0.134, o.rightZ - o.leftZ + 0.028, h + 0.007, 0.045, "#ac7850");
-  B(0, (o.leftZ + o.rightZ) / 2, 0.107, o.rightZ - o.leftZ + 0.019, h + 0.052, H - h - 0.094, "#f1eee6");
-  B(0, (o.leftZ + o.rightZ) / 2, 0.115, o.rightZ - o.leftZ + 0.002, H - 0.042, 0.042, "#485e69");
-  for (const y of [0.12, 0.52, 0.88]) B(-0.055, o.rightZ - 0.028, 0.052, 0.04, y * h - 0.035, 0.07, steel);
+  if (!preview) {
+    B(0, 0, 0.134, span + 0.028, h + 0.007, 0.045, "#ac7850");
+    B(0, 0, 0.107, span + 0.019, h + 0.052, H - h - 0.094, "#f1eee6");
+    B(0, 0, 0.115, span + 0.002, H - 0.042, 0.042, "#485e69");
+  }
+  for (const y of [0.12, 0.52, 0.88]) B(swing * 0.055, pin, 0.052, 0.04, y * h - 0.035, 0.07, steel);
 }
 function solidLite(o) {
   const H = preview ? 1.12 : 2.7,
@@ -1315,11 +1317,41 @@ function loungeDetail(o) {
   f.topGlass = true;
 }
 
+function diningFurniture(o) {
+  const { w, d, h } = o;
+  const oak = "#c58b55", frame = "#815334";
+  if (o.type === "table") {
+    part = "Oak dining table";
+    for (const sign of [-1, 1]) {
+      for (const end of [-1, 1]) {
+        prism(sign * (w / 2 - 0.096), end * (d / 2 - 0.085), 0.061, 0.061, 0, h - 0.044, frame, 0.009);
+      }
+      prism(0, sign * (d / 2 - 0.085), w - 0.19, 0.033, h - 0.127, 0.078, "#9b6a41");
+      prism(sign * (w / 2 - 0.096), 0, 0.033, d - 0.17, h - 0.127, 0.078, "#9b6a41");
+    }
+    prism(0, 0, w - 0.016, d - 0.016, h - 0.057, 0.027, "#87562f", 0.061);
+    prism(0, 0, w, d, h - 0.036, 0.036, oak, 0.071);
+    for (const i of [-1, 0, 1]) prism(0, (i * d) / 4, w - 0.018, 0.002, h, 0.001, "#ab7342");
+    return;
+  }
+  part = "Dining chair";
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      prism(side * w * 0.39, end * d * 0.38, 0.036, 0.036, 0, o.seat - 0.045, frame, 0.006);
+    }
+    prism(side * w * 0.39, -d * 0.41, 0.032, 0.033, o.seat - 0.082, h - o.seat + 0.054, frame, 0.006);
+  }
+  prism(0, 0, w - 0.012, d - 0.012, o.seat - 0.092, 0.045, frame, 0.04);
+  cushion(0, 0.016, w, d - 0.044, o.seat - 0.048, 0.048, o.col);
+  prism(0, -d * 0.41, w, 0.041, h - 0.193, 0.193, oak, 0.016);
+}
+
 function detail(o) {
+  if (o.style === "dining") return diningFurniture(o);
   if (o.style === "kitchen" || o.style === "fridge") return kitchenFitout(o);
   if (["divider", "squareGlass", "roundGlass", "tvCabinet"].includes(o.style)) return loungeDetail(o);
   if (o.type === "chair") return armchair(o);
-  if (o.style === "eastDoor") return eastDoor(o);
+  if (o.type === "door") return roomEntrance(o);
   if (o.style === "clear") return solidLite(o);
   if (o.type === "ottoman") return upholsteredSeat(o);
   if (["stage", "cabinet", "tv", "chrysanthemum"].includes(o.style)) return fitout(o);
@@ -1356,22 +1388,6 @@ function detail(o) {
       }
       B(0.079, 0, 0.031, span, top - 0.04, 0.03, "#e2ad69");
       if (!preview) B(0.098, 0, 0.013, span, top - 0.06, 0.021, "#fff3d3");
-    }
-    return;
-  }
-  if (type === "door") {
-    const H = preview ? 0.91 : 2.12,
-      vertical = w < d,
-      span = max(w, d);
-    const inset = (x, z, l, t, y, height, col) =>
-      B(vertical ? z : x, vertical ? x : z, vertical ? t : l, vertical ? l : t, y, height, col);
-    inset(0, 0, span, 0.047, 0.008, H - 0.008, "#956646");
-    for (const sign of [-1, 1]) {
-      inset(0, sign * 0.025, span - 0.041, 0.006, 0.043, H - 0.086, "#cc9766");
-      inset(0, sign * 0.029, span * 0.5, 0.005, H * 0.57, H * 0.34, "#6e7772");
-      inset(0, sign * 0.032, span * 0.45, 0.005, H * 0.59, H * 0.3, "#bad4d6");
-      inset(span * 0.32, sign * 0.034, 0.036, 0.019, H * 0.42, 0.07, metal);
-      inset(span * 0.265, sign * 0.055, 0.084, 0.021, H * 0.46, 0.015, brass);
     }
     return;
   }
