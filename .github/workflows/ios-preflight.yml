@@ -52,32 +52,50 @@ jobs:
           xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App \
             -configuration Release -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/Simulator" CODE_SIGNING_ALLOWED=NO build
-      - name: Launch fresh installs on iPhone Duo and iPhone 18 Pro
+      - name: Launch BAU Connect on iPhone Duo and iPhone 18 Pro
         run: |
-          python3 - <<'PY'
+          python3 -u - <<'PY'
           import json, os, pathlib, subprocess, time
-          def sim(*args):
-              return subprocess.check_output(["xcrun", "simctl", *args], text=True).strip()
-          app = pathlib.Path(os.environ["RUNNER_TEMP"]) / "Simulator/Build/Products/Release-iphonesimulator/App.app"
-          bundle = "com.baustudentconnect.app"
-          runtimes = json.loads(sim("list", "runtimes", "-j"))["runtimes"]
-          ios = sorted((r for r in runtimes if r["isAvailable"] and r["name"].startswith("iOS 27.")),
-                       key=lambda r: tuple(map(int, r["version"].split("."))), reverse=True)
-          for name in ["iPhone Duo", "iPhone 18 Pro"]:
-              targets = [(r, d) for r in ios for d in r.get("supportedDeviceTypes", []) if d["name"] == name]
-              if not targets:
-                  print("::warning::No compatible simulator installed for", name, "on", [r["name"] for r in ios])
+          def sim(*args, timeout=60):
+              return subprocess.check_output(['xcrun', 'simctl', *args], text=True, timeout=timeout).strip()
+          app = pathlib.Path(os.environ['RUNNER_TEMP']) / 'Simulator/Build/Products/Release-iphonesimulator/App.app'
+          bundle = 'com.baustudentconnect.app'
+          devices = json.loads(sim('list', 'devices', 'available', '-j'))['devices']
+          runtimes = json.loads(sim('list', 'runtimes', '-j'))['runtimes']
+          ios = sorted((r for r in runtimes if r['isAvailable'] and r['name'].startswith('iOS 27.') and
+                        r['version'].split('.')[1] in ('1','2')), key=lambda r: r['version'], reverse=True)
+          print('Available stable runtimes', [r['name'] for r in ios])
+          failed = []
+          for name in ['iPhone Duo', 'iPhone 18 Pro']:
+              matches = [(r, d) for r in ios for d in r.get('supportedDeviceTypes', []) if d['name'] == name]
+              if not matches:
+                  print('::error::No compatible runtime for', name)
+                  failed.append(name)
                   continue
-              runtime, model = targets[0]
-              device = sim("create", "BAU " + name, model["identifier"], runtime["identifier"])
+              runtime, model = matches[0]
+              print('Preparing', name, runtime['name'])
+              device = next((d['udid'] for d in devices.get(runtime['identifier'], []) if d['name'] == name), None)
               try:
-                  sim("bootstatus", device, "-b")
-                  sim("install", device, str(app))
-                  pid = int(sim("launch", device, bundle).split(":")[-1].strip())
+                  if not device:
+                      device = sim('create', 'BAU '+name, model['identifier'], runtime['identifier'])
+                  print('Booting', name)
+                  subprocess.run(['xcrun', 'simctl', 'bootstatus', device, '-b'], check=True, timeout=270)
+                  print('Installing', name)
+                  sim('install', device, str(app), timeout=100)
+                  print('Launching', name)
+                  pid = int(sim('launch', device, bundle).split(':')[-1].strip())
                   time.sleep(8)
                   os.kill(pid, 0)
-                  print("Launched", name, runtime["name"], "and stayed running for 8 seconds")
+                  print('Launched', name, runtime['name'], 'and stayed running for 8 seconds')
+              except (subprocess.SubprocessError, OSError, ValueError) as error:
+                  print('::error::', name, str(error))
+                  failed.append(name)
               finally:
-                  subprocess.run(["xcrun", "simctl", "shutdown", device], check=False)
-                  sim("delete", device)
+                  if device:
+                      try:
+                          sim('shutdown', device, timeout=30)
+                      except subprocess.SubprocessError:
+                          print('::warning::Simulator shutdown incomplete on ephemeral runner for', name)
+          if failed:
+              raise SystemExit('Launch failed or unavailable for '+', '.join(failed))
           PY
