@@ -27,6 +27,8 @@ test("both map orientations reflect the current 3D layout", () => {
     }
     for (const label of ["Kitchen", "Central lounge", "Elevators", "Stairs", "Meeting room"])
       assert(plan.includes(label));
+    const rooms = [...plan.matchAll(/<text [^>]*>(\d+)<\/text>/g)].map((m) => m[1]);
+    assert.deepEqual(rooms.sort(), ["502", "503", "504", "505", "506", "507"]);
   }
 });
 test("both fifth-floor scenes include every fixture and the correct wall height", () => {

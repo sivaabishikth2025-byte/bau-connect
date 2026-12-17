@@ -157,6 +157,26 @@ function plan(vertical) {
   label("East commons", 24.83, 7.88, vertical ? 48 : 40);
   label("TV lounge", 30.31, 3.41, vertical ? 30 : 36);
   label("Office", 29.604, 10.56, 30);
+  // Keep numbers upright and separate from the room names in both orientations.
+  // The two small rooms flank the reception desk. Point to them from the aisle.
+  function room(number, x, y, pointer = false) {
+    const [u, v] = center(x, y);
+    const tip = pointer
+      ? `<path d="${vertical ? "M58 -15V15L78 0Z" : "M-15 29H15L0 49Z"}" fill="${ink}"/>`
+      : "";
+    labels.push(
+      `<g id="room-${number}" transform="translate(${u} ${v})">` +
+        tip +
+        box(0, 0, 1.22, 0.64, "white", 0.13, ink, 4) +
+        `<text y="16" text-anchor="middle" fill="${ink}" font-family="Arial, sans-serif" font-size="47" font-weight="bold">${number}</text></g>`
+    );
+  }
+  room(502, vertical ? 27.54 : 24.78, vertical ? 1.99 : 1.04);
+  room(503, vertical ? 30.48 : 30.31, 1.02);
+  room(504, 29.47, 8.01);
+  room(505, vertical ? 30.2 : 29.604, vertical ? 10.56 : 9.86);
+  room(506, 27.17, vertical ? 10.72 : 11.01, true);
+  room(507, 23.36, vertical ? 10.79 : 11.08, true);
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" width="' +
     width +
