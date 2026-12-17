@@ -7,6 +7,8 @@ export default function FloorModelViewer({ floor, onClose }: { floor: string; on
   const label = floorLabel(floor);
   const dialog = useRef<HTMLDialogElement>(null);
   const viewer = useRef<HTMLElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const walkthrough = floor === "5";
   const [ready, setReady] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
@@ -18,7 +20,7 @@ export default function FloorModelViewer({ floor, onClose }: { floor: string; on
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     let active = true;
-    import("@google/model-viewer").then(() => {
+    if (!walkthrough) import("@google/model-viewer").then(() => {
       if (active) setReady(true);
     }).catch(() => { if (active) setError(true); });
     return () => {
@@ -26,7 +28,19 @@ export default function FloorModelViewer({ floor, onClose }: { floor: string; on
       document.body.style.overflow = overflow;
       previous?.focus();
     };
-  }, []);
+  }, [walkthrough]);
+
+  useEffect(() => {
+    if (!walkthrough) return;
+    function handleMessage(event: MessageEvent) {
+      if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return;
+      if (event.data === "floor5:close") onClose();
+      if (event.data === "floor5:ready") setLoaded(true);
+      if (event.data === "floor5:error") setError(true);
+    }
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, [walkthrough, onClose]);
 
   useEffect(() => {
     const element = viewer.current;
@@ -40,6 +54,44 @@ export default function FloorModelViewer({ floor, onClose }: { floor: string; on
       element.removeEventListener("error", onError);
     };
   }, [ready]);
+
+  if (walkthrough) return (
+    <dialog ref={dialog} onCancel={onClose} onClick={e => {
+      if (e.target === dialog.current) onClose();
+    }} aria-labelledby="floor-model-title"
+      className="floor-dialog floor-walkthrough p-0 shadow-2xl backdrop:bg-black/60">
+      <div className="flex h-full flex-col bg-white">
+        <div className="flex shrink-0 items-center justify-between px-4 py-1 sm:px-5">
+          <h2 id="floor-model-title" className="text-xl font-bold text-primary">{label}</h2>
+          <button type="button" autoFocus onClick={onClose}
+            className="min-h-11 rounded-xl px-3 font-bold text-primary hover:bg-slate-100">Close</button>
+        </div>
+        <div className="relative min-h-0 flex-1 bg-slate-100">
+          {!loaded && !error && (
+            <p role="status" className="absolute inset-0 grid place-items-center text-primary">
+              Loading {label}…
+            </p>
+          )}
+          {error ? (
+            <div role="alert" className="flex h-full flex-col items-center justify-center gap-4 p-4">
+              <p>The interactive map couldn't load.</p>
+              <a href="/models/floor-5/plan.svg" className="font-bold text-primary underline">Open the 2D plan</a>
+              <button type="button" onClick={() => { setLoaded(false); setError(false); }}
+                className="rounded-xl bg-primary px-4 py-3 text-white">Try again</button>
+            </div>
+          ) : (
+            <iframe ref={frame} title="5th floor interactive map" src="/models/floor-5/viewer.html"
+              onError={() => setError(true)}
+              onLoad={event => {
+                if (!event.currentTarget.contentDocument?.getElementById("viewport")) setError(true);
+                else setLoaded(true);
+              }}
+              className="relative block h-full w-full border-0" />
+          )}
+        </div>
+      </div>
+    </dialog>
+  );
 
   return (
     <dialog ref={dialog} onCancel={onClose} onClick={e => {
