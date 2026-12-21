@@ -31,9 +31,15 @@ jobs:
           npx --yes firebase-tools@14.20.0 emulators:exec --only firestore --project demo-bau-connect 'node --test tests/firestore.rules.test.mjs'
 
   ios:
+    name: iOS / ${{ matrix.model }}
     runs-on: xcode-27
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ['iPhone Duo', 'iPhone 18 Pro', 'iPhone 18 Pro Max']
     env:
+      SIMULATOR_MODEL: ${{ matrix.model }}
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       CAPACITOR_TELEMETRY_DISABLED: '1'
     steps:
@@ -49,6 +55,7 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           ./node_modules/.bin/cap sync ios
       - name: Compile the notification bridge for iPhone without signing
+        if: matrix.model == 'iPhone Duo'
         run: |
           xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App \
             -configuration Release -destination 'generic/platform=iOS' \
@@ -75,24 +82,25 @@ jobs:
           xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App \
             -configuration Release -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/Simulator" CODE_SIGNING_ALLOWED=NO build
-      - name: Launch on fresh Duo and iPhone 18 Pro simulators without enrolling
+      - name: Launch on an isolated simulator without enrolling
         run: |
           python3 -u - <<'PY'
           import json, os, pathlib, subprocess, time
           def sim(*args):
-              return subprocess.check_output(["xcrun", "simctl", *args], text=True, timeout=300).strip()
+              print(args[0], os.environ["SIMULATOR_MODEL"], flush=True)
+              return subprocess.check_output(["xcrun", "simctl", *args], text=True, timeout=900).strip()
           app = pathlib.Path(os.environ["RUNNER_TEMP"]) / "Simulator/Build/Products/Release-iphonesimulator/App.app"
           ios = sorted((r for r in json.loads(sim("list", "runtimes", "-j"))["runtimes"]
                         if r["isAvailable"] and r["name"].startswith("iOS 27.")),
                        key=lambda r: tuple(map(int, r["version"].split("."))), reverse=True)
           failures = []
           models = {d["name"] for r in ios for d in r.get("supportedDeviceTypes", [])}
-          names = ["iPhone Duo", "iPhone 18 Pro"]
-          for other in ["iPhone 18", "iPhone 18 Pro Max"]:
-              if other in models:
-                  names.append(other)
+          names = [os.environ["SIMULATOR_MODEL"]]
+          if names[0] == "iPhone 18 Pro":
+              if "iPhone 18" in models:
+                  names.append("iPhone 18")
               else:
-                  print("No simulator available for", other)
+                  print("No simulator available for iPhone 18")
           for name in names:
               device = None
               try:
@@ -101,7 +109,8 @@ jobs:
                       raise RuntimeError("No matching iOS 27 simulator")
                   runtime, model = targets[0]
                   device = sim("create", "BAU " + name, model["identifier"], runtime["identifier"])
-                  sim("bootstatus", device, "-b")
+                  print("Booting", name, runtime["name"])
+                  subprocess.run(["xcrun", "simctl", "bootstatus", device, "-b"], check=True, timeout=900)
                   sim("install", device, str(app))
                   pid = int(sim("launch", device, "com.baustudentconnect.app").split(":")[-1].strip())
                   time.sleep(8)
@@ -112,8 +121,12 @@ jobs:
                   print("::error::", name, err)
               finally:
                   if device:
-                      for action in ("shutdown", "delete"):
-                          subprocess.run(["xcrun", "simctl", action, device], check=False, timeout=60)
+                      # Each job has a disposable hosted VM. A slow shutdown is
+                      # not a launch failure and must not suppress other results.
+                      try:
+                          subprocess.run(["xcrun", "simctl", "shutdown", device], check=True, timeout=150)
+                      except subprocess.SubprocessError as error:
+                          print("::warning::Simulator cleanup incomplete on hosted runner:", error)
           if failures:
               raise SystemExit("Launch not verified for " + ", ".join(failures))
           PY
