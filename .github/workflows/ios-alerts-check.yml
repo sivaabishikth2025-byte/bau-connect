@@ -1,0 +1,132 @@
+name: BAU Connect iOS alerts checks
+
+on:
+  push:
+    branches: [release/ios-1.0.2-alerts]
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Check dispatch behavior without a live transport
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run test:emergencies
+          node --test tests/floor-5.test.cjs tests/floor-walk.test.mjs
+      - name: Check campus read permissions and server-only writes in a demo project
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          npx --yes firebase-tools@14.20.0 emulators:exec --only firestore --project demo-bau-connect 'node --test tests/firestore.rules.test.mjs'
+
+  ios:
+    name: iOS / ${{ matrix.model }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ['iPhone Duo', 'iPhone 18 Pro', 'iPhone 18 Pro Max']
+    env:
+      SIMULATOR_MODEL: ${{ matrix.model }}
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      CAPACITOR_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Sync the native project
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/cap sync ios
+      - name: Compile the notification bridge for iPhone without signing
+        if: matrix.model == 'iPhone Duo'
+        run: |
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/Device" CODE_SIGNING_ALLOWED=NO build
+          python3 - <<'PY'
+          import json, os, pathlib, plistlib
+          app = pathlib.Path(os.environ["RUNNER_TEMP"]) / "Device/Build/Products/Release-iphoneos/App.app"
+          info = plistlib.loads((app / "Info.plist").read_bytes())
+          assert info["CFBundleIdentifier"] == "com.baustudentconnect.app"
+          assert (info["CFBundleShortVersionString"], info["CFBundleVersion"]) == ("1.0.2", "4")
+          assert tuple(map(int, info["DTPlatformVersion"].split("."))) >= (27, 1)
+          for orientation in ("Portrait", "LandscapeLeft", "LandscapeRight"):
+              assert "UIInterfaceOrientation" + orientation in info["UISupportedInterfaceOrientations"]
+          config = json.loads((app / "capacitor.config.json").read_text())
+          assert config["server"]["url"] == "https://baustudentconnect.com"
+          ent = plistlib.loads(pathlib.Path("ios/App/App/App.entitlements").read_bytes())
+          assert ent["aps-environment"] == "development"
+          assert "applinks:baustudentconnect.com" in ent["com.apple.developer.associated-domains"]
+          assert b"CampusPhoneAlertsPlugin" in (app / info["CFBundleExecutable"]).read_bytes()
+          print("Verified unsigned BAU Connect 1.0.2 (4) configuration and compiled alert plugin")
+          PY
+      - name: Compile the same release for iOS Simulator
+        run: |
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App \
+            -configuration Release -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/Simulator" CODE_SIGNING_ALLOWED=NO build
+      - name: Launch on an isolated simulator without enrolling
+        run: |
+          python3 -u - <<'PY'
+          import json, os, pathlib, subprocess, time
+          def sim(*args):
+              print(args[0], os.environ["SIMULATOR_MODEL"], flush=True)
+              return subprocess.check_output(["xcrun", "simctl", *args], text=True, timeout=900).strip()
+          app = pathlib.Path(os.environ["RUNNER_TEMP"]) / "Simulator/Build/Products/Release-iphonesimulator/App.app"
+          ios = sorted((r for r in json.loads(sim("list", "runtimes", "-j"))["runtimes"]
+                        if r["isAvailable"] and r["name"].startswith("iOS 27.")),
+                       key=lambda r: tuple(map(int, r["version"].split("."))), reverse=True)
+          failures = []
+          models = {d["name"] for r in ios for d in r.get("supportedDeviceTypes", [])}
+          names = [os.environ["SIMULATOR_MODEL"]]
+          if names[0] == "iPhone 18 Pro":
+              if "iPhone 18" in models:
+                  names.append("iPhone 18")
+              else:
+                  print("No simulator available for iPhone 18")
+          for name in names:
+              device = None
+              try:
+                  targets = [(r, d) for r in ios for d in r.get("supportedDeviceTypes", []) if d["name"] == name]
+                  if not targets:
+                      raise RuntimeError("No matching iOS 27 simulator")
+                  runtime, model = targets[0]
+                  device = sim("create", "BAU " + name, model["identifier"], runtime["identifier"])
+                  print("Booting", name, runtime["name"])
+                  subprocess.run(["xcrun", "simctl", "bootstatus", device, "-b"], check=True, timeout=900)
+                  sim("install", device, str(app))
+                  pid = int(sim("launch", device, "com.baustudentconnect.app").split(":")[-1].strip())
+                  time.sleep(8)
+                  os.kill(pid, 0)
+                  print("Launch passed", name, runtime["name"])
+              except Exception as err:
+                  failures.append(name)
+                  print("::error::", name, err)
+              finally:
+                  if device:
+                      # Each job has a disposable hosted VM. A slow shutdown is
+                      # not a launch failure and must not suppress other results.
+                      try:
+                          subprocess.run(["xcrun", "simctl", "shutdown", device], check=True, timeout=150)
+                      except subprocess.SubprocessError as error:
+                          print("::warning::Simulator cleanup incomplete on hosted runner:", error)
+          if failures:
+              raise SystemExit("Launch not verified for " + ", ".join(failures))
+          PY

@@ -450,6 +450,11 @@ export default function AdminPage() {
         )}
 
         {tab === "announce" && (
+          <Link href="/notifications#campus-emergency" className="inline-block mb-4 text-white font-bold underline">
+            Issue a campus emergency alert
+          </Link>
+        )}
+        {tab === "announce" && (
           <form onSubmit={async e => {
             e.preventDefault();
             if (!user || !profile || !alertTitle.trim()) return;

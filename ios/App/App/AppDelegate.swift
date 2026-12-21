@@ -1,5 +1,7 @@
 import UIKit
 import Capacitor
+import Pushy
+import UserNotifications
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -7,8 +9,18 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        // Install the delegate before launch finishes, even if the WebView isn't ready.
+        UNUserNotificationCenter.current().delegate = PhoneAlertRegistration.shared
+        PhoneAlertRegistration.shared.restore()
         return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+        Pushy.shared?.application(application, didRegisterForRemoteNotificationsWithDeviceToken: token)
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        Pushy.shared?.application(application, didFailToRegisterForRemoteNotificationsWithError: error)
     }
 
     func applicationWillResignActive(_ application: UIApplication) {

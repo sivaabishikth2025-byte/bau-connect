@@ -52,6 +52,23 @@ body {
   padding-bottom: var(--safe-bottom);
 }
 
+.campus-alert-banner {
+  --alert-gap: calc(5rem + var(--safe-bottom));
+  left: calc(.75rem + var(--safe-left));
+  right: calc(.75rem + var(--safe-right));
+  bottom: var(--alert-gap);
+  max-height: calc(100vh - var(--safe-top) - var(--alert-gap) - .75rem);
+  max-height: calc(100dvh - var(--safe-top) - var(--alert-gap) - .75rem);
+}
+
+@media (min-width: 768px) {
+  .campus-alert-banner {
+    --alert-gap: calc(.75rem + var(--safe-bottom));
+    max-height: calc(100vh - var(--safe-top) - var(--alert-gap) - 5.75rem);
+    max-height: calc(100dvh - var(--safe-top) - var(--alert-gap) - 5.75rem);
+  }
+}
+
 .nav-sheet {
   --sheet-bottom: calc(4.25rem + var(--safe-bottom));
   bottom: var(--sheet-bottom);

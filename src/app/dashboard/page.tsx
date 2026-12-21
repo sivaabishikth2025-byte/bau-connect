@@ -5,6 +5,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
+import PhoneAlertSettings from "@/components/PhoneAlertSettings";
 import { UserProfile } from "@/types";
 import Navbar from "@/components/Navbar";
 import { AppStarfield, appPageBg } from "@/components/AppShell";
@@ -165,6 +166,7 @@ export default function Dashboard() {
           </button>
         </div>
 
+        {user?.emailVerified && <PhoneAlertSettings compact />}
         {showNotifBanner && (
           <div className="bg-primary/10 border border-primary/20 rounded-2xl p-4 mb-4 flex items-center justify-between">
             <div>

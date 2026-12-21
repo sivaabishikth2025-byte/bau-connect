@@ -46,6 +46,10 @@ service cloud.firestore {
         allow create, update: if id == "notifications" && campus() && owner(uid) && valid(request.resource.data);
       }
     }
+    match /campusEmergencies/{id} {
+      allow read: if campus();
+      // Publication and dispatch records are written only by the server.
+    }
     match /activities/{id} {
       function valid(d) { return d.keys().hasAll(['authorId','authorName','type','title','description','participantIds','createdAt']) && text(d.authorId,128) && text(d.authorName,120) && text(d.type,40) && text(d.title,200) && text(d.description,4000) && clean(d.title) && clean(d.description) && d.participantIds is list && d.participantIds.size() <= 5000 && d.get('likedBy',[]) is list && d.get('likedBy',[]).size() <= 5000 && d.createdAt is timestamp; }
       allow read: if campus();
