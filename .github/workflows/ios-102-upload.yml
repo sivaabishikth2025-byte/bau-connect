@@ -25,7 +25,7 @@ jobs:
       - name: Check out the tested release source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: 5cf60846f093fef3fc1d53b5c734a37cafab935a
+          ref: 6803799b61b4c74bd395dd774bd6428915553f3b
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
@@ -35,7 +35,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 5cf60846f093fef3fc1d53b5c734a37cafab935a
+          test "$(git rev-parse HEAD)" = 6803799b61b4c74bd395dd774bd6428915553f3b
           npm ci --ignore-scripts --no-audit --no-fund
           ./node_modules/.bin/cap sync ios
           archive="$RUNNER_TEMP/BAU.xcarchive"
