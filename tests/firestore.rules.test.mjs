@@ -6,6 +6,22 @@ let env;
 const claims = email => ({ email, email_verified: true });
 const db = uid => env.authenticatedContext(uid, claims(`${uid}@stu.bau.edu`)).firestore();
 const profile = uid => ({ uid, email: `${uid}@stu.bau.edu`, name: uid, age: 22, major: 'CS', university: 'BAU', bio: 'Campus life', interests: ['Study'], photoURL: '', photos: [], gallery: [], blockedUsers: [], createdAt: Timestamp.now() });
+
+test('campus members can read emergency instructions and only the server can publish or access dispatch records', async () => {
+  const student = db('alice');
+  const staff = env.authenticatedContext('sender', { email: 'ratchata@bau.edu', email_verified: true }).firestore();
+  const unverified = env.authenticatedContext('visitor', { email: 'visitor@bau.edu', email_verified: false }).firestore();
+  const record = { title: 'Exercise', body: 'Mock instructions', issuedAt: Timestamp.now(), expiresAt: Timestamp.now() };
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'campusEmergencies', 'exercise'), record));
+  await assertSucceeds(getDoc(doc(student, 'campusEmergencies', 'exercise')));
+  await assertFails(getDoc(doc(unverified, 'campusEmergencies', 'exercise')));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'campusEmergencies', 'exercise')));
+  for (const client of [student, staff]) {
+    await assertFails(setDoc(doc(client, 'campusEmergencies', 'fake'), record));
+    await assertFails(getDoc(doc(client, 'campusEmergencyDispatch', 'exercise')));
+    await assertFails(setDoc(doc(client, 'campusEmergencyDispatch', 'exercise'), { status: 'accepted' }));
+  }
+});
 before(async () => { env = await initializeTestEnvironment({ projectId: 'demo-bau-connect', firestore: { host: '127.0.0.1', port: 8085, rules: readFileSync('firestore.rules', 'utf8') } }); });
 beforeEach(async () => {
   await env.clearFirestore();

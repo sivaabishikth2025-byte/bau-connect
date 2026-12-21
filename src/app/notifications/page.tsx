@@ -6,14 +6,18 @@ import {
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import Navbar from "@/components/Navbar";
+import CampusEmergencyFeed from "@/components/CampusEmergencyFeed";
+import PhoneAlertSettings from "@/components/PhoneAlertSettings";
+import CampusEmergencyComposer from "@/components/CampusEmergencyComposer";
 import { AppStarfield, appPageBg } from "@/components/AppShell";
 import { InboxItem } from "@/types";
 import { Bell, CheckCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 
 export default function NotificationsPage() {
-  const { user } = useAuth();
+  const { user, loading, isAdmin } = useAuth();
   const router = useRouter();
   const [items, setItems] = useState<InboxItem[]>([]);
 
@@ -64,9 +68,17 @@ export default function NotificationsPage() {
           )}
         </div>
 
+        {!loading && !user?.emailVerified && <p className="bg-white p-4 rounded-2xl mb-4">
+          <Link href={user ? "/verify-email" : "/login"} className="font-bold underline">{user ? "Verify your BAU email" : "Sign in with your BAU account"}</Link> to read campus emergency instructions.
+        </p>}
+        {user?.emailVerified && <div key={user.uid}>
+          <CampusEmergencyFeed />
+          <PhoneAlertSettings />
+          {isAdmin && <CampusEmergencyComposer user={user} />}
+        </div>}
         {items.length === 0 ? (
           <div className="bg-white/5 border border-white/10 rounded-3xl p-10 text-center">
-            <p className="text-white font-bold mb-1">No alerts yet</p>
+            <p className="text-white font-bold mb-1">Your personal inbox is empty</p>
             <p className="text-white/50 text-sm">When someone posts on the feed or reaches out, it shows up here.</p>
           </div>
         ) : (
