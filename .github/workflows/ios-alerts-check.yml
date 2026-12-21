@@ -86,7 +86,14 @@ jobs:
                         if r["isAvailable"] and r["name"].startswith("iOS 27.")),
                        key=lambda r: tuple(map(int, r["version"].split("."))), reverse=True)
           failures = []
-          for name in ["iPhone Duo", "iPhone 18 Pro"]:
+          models = {d["name"] for r in ios for d in r.get("supportedDeviceTypes", [])}
+          names = ["iPhone Duo", "iPhone 18 Pro"]
+          for other in ["iPhone 18", "iPhone 18 Pro Max"]:
+              if other in models:
+                  names.append(other)
+              else:
+                  print("No simulator available for", other)
+          for name in names:
               device = None
               try:
                   targets = [(r, d) for r in ios for d in r.get("supportedDeviceTypes", []) if d["name"] == name]

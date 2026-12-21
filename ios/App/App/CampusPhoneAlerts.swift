@@ -100,7 +100,11 @@ class CampusBridgeViewController: CAPBridgeViewController {
 public class CampusPhoneAlertsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "CampusPhoneAlertsPlugin"
     public let jsName = "CampusPhoneAlerts"
-    public let pluginMethods = ["enable", "status", "takeOpenedAlert"].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "enable", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "takeOpenedAlert", returnType: CAPPluginReturnPromise)
+    ]
 
     public override func load() {
         NotificationCenter.default.addObserver(self, selector: #selector(opened), name: .init("BAUOpenedCampusAlert"), object: nil)
