@@ -2,7 +2,7 @@ name: BAU Connect iOS alerts checks
 
 on:
   push:
-    branches: [release/ios-1.0.2-alerts]
+    branches: [release/ios-1.0.3-alerts]
 
 permissions:
   contents: read
@@ -22,6 +22,7 @@ jobs:
       - name: Check dispatch behavior without a live transport
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/build-campus-tone.cjs --check
           npm run test:emergencies
           node --test tests/floor-5.test.cjs tests/floor-walk.test.mjs
       - name: Check campus read permissions and server-only writes in a demo project
@@ -65,7 +66,7 @@ jobs:
           app = pathlib.Path(os.environ["RUNNER_TEMP"]) / "Device/Build/Products/Release-iphoneos/App.app"
           info = plistlib.loads((app / "Info.plist").read_bytes())
           assert info["CFBundleIdentifier"] == "com.baustudentconnect.app"
-          assert (info["CFBundleShortVersionString"], info["CFBundleVersion"]) == ("1.0.2", "4")
+          assert (info["CFBundleShortVersionString"], info["CFBundleVersion"]) == ("1.0.3", "5")
           assert tuple(map(int, info["DTPlatformVersion"].split("."))) >= (27, 1)
           for orientation in ("Portrait", "LandscapeLeft", "LandscapeRight"):
               assert "UIInterfaceOrientation" + orientation in info["UISupportedInterfaceOrientations"]
@@ -75,7 +76,11 @@ jobs:
           assert ent["aps-environment"] == "development"
           assert "applinks:baustudentconnect.com" in ent["com.apple.developer.associated-domains"]
           assert b"CampusPhoneAlertsPlugin" in (app / info["CFBundleExecutable"]).read_bytes()
-          print("Verified unsigned BAU Connect 1.0.2 (4) configuration and compiled alert plugin")
+          import hashlib
+          tone = (app / "BAUCampusAlert.wav").read_bytes()
+          assert hashlib.sha256(tone).hexdigest() == "1f3ddd42ace9b2a82b8d9d05c57f90124cbb1cdfee1c51535019bcc788fbb6f0"
+          assert b"testLockScreenSound" in (app / info["CFBundleExecutable"]).read_bytes()
+          print("Verified unsigned BAU Connect 1.0.3 (5) configuration and compiled alert plugin")
           PY
       - name: Compile the same release for iOS Simulator
         run: |

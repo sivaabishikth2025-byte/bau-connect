@@ -255,7 +255,7 @@ test("Pushy receives a generic, audible, expiring notification and a retry reuse
   const { url, init, body } = f.requests[0];
   assert.equal(url.origin + url.pathname, "https://api.pushy.me/push"); assert.equal(init.redirect, "error");
   assert.equal(url.searchParams.get("api_key"), f.env.BAU_PUSHY_SECRET_API_KEY);
-  assert.equal(body.to, "/topics/bau-campus-emergencies"); assert.equal(body.notification.sound, "default");
+  assert.equal(body.to, "/topics/bau-campus-emergencies"); assert.equal(body.notification.sound, "BAUCampusAlert.wav");
   assert.equal(body.data.alertId, draft.id); assert.equal(body.collapse_key.length, 32);
   assert.ok(body.time_to_live > 0 && body.time_to_live <= 3600);
   assert.equal(Number(body.data.expiresAt), f.docs.get(auditPath).expiresAt);
@@ -264,9 +264,16 @@ test("Pushy receives a generic, audible, expiring notification and a retry reuse
   assert.equal(f.docs.get(auditPath).receipt, "provider-id");
 });
 
-test("bundled iOS sound is opt-in and targets one push with a playable WAV in the app resources", async () => {
+test("the deployment can roll back to the system sound without a second dispatch", async () => {
   const f = fixture();
-  f.env.BAU_IOS_CAMPUS_TONE = "bundled";
+  f.env.BAU_IOS_CAMPUS_TONE = "default";
+  assert.equal((await f.send()).status, 200);
+  assert.equal(f.requests[0].body.notification.sound, "default");
+  assert.equal(f.requests.length, 1);
+});
+
+test("bundled iOS sound targets one push with a playable WAV in the app resources", async () => {
+  const f = fixture();
   assert.equal((await f.send()).status, 200);
   assert.equal((await f.send()).status, 200);
   assert.equal(f.requests.length, 1);

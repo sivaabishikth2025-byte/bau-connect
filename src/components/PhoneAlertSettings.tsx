@@ -1,15 +1,31 @@
 "use client";
 import { Capacitor } from "@capacitor/core";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { safetyRequest } from "@/lib/safety";
 import { phoneAlerts } from "@/lib/phone-alerts";
 import { useActiveCampusAlerts } from "./CampusAlertsProvider";
 
 export default function PhoneAlertSettings({ compact = false }: { compact?: boolean }) {
-  const { native, supported, phone, setPhone, enabled } = useActiveCampusAlerts();
+  const { native, supported, phone, setPhone, enabled, active, connection } = useActiveCampusAlerts();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  if (!native || (compact && enabled)) return null;
+  const [testing, setTesting] = useState(false);
+  useEffect(() => {
+    if (!testing) return;
+    const timer = window.setTimeout(() => setTesting(false), 10000);
+    return () => window.clearTimeout(timer);
+  }, [testing]);
+  if (!native || (compact && enabled && phone?.lockScreen !== false)) return null;
+
+  async function testTone() {
+    if (busy || testing || active.length || connection !== "live") return;
+    setBusy(true); setMessage("");
+    try {
+      await phoneAlerts.testLockScreenSound();
+      setTesting(true);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not schedule the local sound test."); }
+    finally { setBusy(false); }
+  }
 
   async function enroll() {
     setBusy(true); setMessage("");
@@ -31,9 +47,19 @@ export default function PhoneAlertSettings({ compact = false }: { compact?: bool
       phone?.enrolled ? "Notifications are turned off for BAU Connect." :
       "Enable phone alerts to receive a notification when BAU issues a campus emergency alert, even with the app closed."}</p>
     {supported && phone?.enrolled && <p className="mt-2 text-sm">
-      {ios ? "On iPhone, check Settings → Notifications → BAU Connect → Allow Notifications and Sounds. Check Silent Mode, Focus and the Ringtone and Alerts volume."
+      {ios ? "On iPhone, check Settings → Notifications → BAU Connect → Allow Notifications, Lock Screen and Sounds. Check Silent Mode, Focus and the Ringtone and Alerts volume."
         : "Check the campus alert channel in BAU Connect notification settings, notification volume and Do Not Disturb."}
     </p>}
+    {ios && phone?.lockScreen === false && <p className="mt-2 font-bold text-sm text-red-800">Lock Screen notifications are off for BAU Connect.</p>}
+    {ios && !compact && enabled && phone?.canTestTone && phone.lockScreen && !active.length && connection === "live" &&
+      <div className="mt-4 border-t border-gray-200 pt-3">
+        <p className="text-sm">Tap below and lock your iPhone. In 10 seconds this phone will request one test notification with three sound bursts. No one else receives it.</p>
+        <button type="button" disabled={testing || busy} onClick={testTone}
+          className="mt-3 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white disabled:opacity-60">
+          Test lock-screen sound
+        </button>
+        {testing && <p className="mt-2 text-sm font-bold" role="status">Test scheduled. Lock your iPhone now.</p>}
+      </div>}
     {supported && !phone?.enrolled && <button disabled={busy} onClick={enroll} className="mt-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white">
       {busy ? "Registering phone." : "Enable phone alerts"}
     </button>}

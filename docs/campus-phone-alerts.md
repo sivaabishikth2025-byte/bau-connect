@@ -31,7 +31,9 @@ The local test cannot verify push delivery or lock-screen audio. Closed and lock
 
 The iOS app target includes `BAUCampusAlert.wav`, a single 13.6-second sound with three bursts. Run `node scripts/build-campus-tone.cjs --check` to verify the bundled file matches the in-app pattern. Rebuild it with `node scripts/build-campus-tone.cjs` if the pattern changes.
 
-Leave `BAU_IOS_CAMPUS_TONE` unset in production during validation. In the isolated test environment only, set it to `bundled` and redeploy the server. Confirm the resource is in the signed app bundle. Verify one notification with the app closed on a locked test iPhone, and verify fallback on the previous app version. Check foreground playback, Silent Mode, Focus and denied sound permission. Only enable the setting in production after approval, device testing and release of the updated iOS app. Unset it and redeploy to restore the default sound.
+The server requests the bundled sound for each campus notification. [Apple documents](https://developer.apple.com/library/archive/documentation/NetworkingInternet/Conceptual/RemoteNotificationsPG/PayloadKeyReference.html) that versions without the file use the default sound. To switch everyone back to the system sound, set `BAU_IOS_CAMPUS_TONE` to `default` and redeploy.
+
+On iOS app version 1.0.3 or later, open **Your alerts** and choose **Test lock-screen sound**. Lock the device within 10 seconds. The test schedules one local notification on that iPhone. It never contacts Pushy. For a separate end-to-end test, use the isolated test environment described above. Verify delivery with the app closed on a locked test iPhone and check sound on the previous app version. Check foreground playback, Silent Mode, Focus and denied sound permission.
 
 The lock-screen sound plays once, and staff cannot stop an already delivered sound. It does not grant Critical Alerts or bypass user settings.
 

@@ -5,6 +5,8 @@ import Pushy
 
 final class PhoneAlertRegistration: NSObject, UNUserNotificationCenterDelegate {
     static let shared = PhoneAlertRegistration()
+    static let testID = "bau-local-notification-sound-test"
+    static let tone = "BAUCampusAlert.wav"
     private let enrollment = "BAUPhoneAlertAppID"
     private var sdk: Pushy?
     private var attempt: UUID?
@@ -24,7 +26,9 @@ final class PhoneAlertRegistration: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().getNotificationSettings { settings in
             call.resolve(["enrolled": UserDefaults.standard.string(forKey: self.enrollment) != nil,
                           "allowed": settings.authorizationStatus == .authorized,
-                          "sound": settings.soundSetting == .enabled])
+                          "sound": settings.soundSetting == .enabled,
+                          "lockScreen": settings.lockScreenSetting == .enabled,
+                          "canTestTone": Bundle.main.url(forResource: "BAUCampusAlert", withExtension: "wav") != nil])
         }
     }
 
@@ -82,6 +86,10 @@ final class PhoneAlertRegistration: NSObject, UNUserNotificationCenterDelegate {
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        if notification.request.identifier == Self.testID {
+            completionHandler([.banner, .sound])
+            return
+        }
         let data = notification.request.content.userInfo
         guard data["kind"] as? String == "campus-emergency", let value = data["expiresAt"] as? String,
               let expiry = Double(value), expiry > Date().timeIntervalSince1970 * 1000 else { completionHandler([]); return }
@@ -103,6 +111,7 @@ public class CampusPhoneAlertsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "enable", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "testLockScreenSound", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "takeOpenedAlert", returnType: CAPPluginReturnPromise)
     ]
 
@@ -120,13 +129,49 @@ public class CampusPhoneAlertsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func status(_ call: CAPPluginCall) { PhoneAlertRegistration.shared.state(call) }
 
+    // Only a local preview. The caller cannot supply content, timing, recipients or a repeat interval.
+    @objc func testLockScreenSound(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let url = self.bridge?.webView?.url, url.scheme == "https",
+                  ["baustudentconnect.com", "www.baustudentconnect.com"].contains(url.host ?? ""),
+                  Bundle.main.url(forResource: "BAUCampusAlert", withExtension: "wav") != nil
+            else { call.reject("Sound test unavailable."); return }
+            let center = UNUserNotificationCenter.current()
+            center.getNotificationSettings { settings in
+                guard settings.authorizationStatus == .authorized, settings.soundSetting == .enabled,
+                      settings.lockScreenSetting == .enabled else {
+                    call.reject("Enable Notifications, Lock Screen and Sounds for BAU Connect in Settings.")
+                    return
+                }
+                let content = UNMutableNotificationContent()
+                content.title = "BAU Connect sound test"
+                content.body = "Local sound test only. You requested this on your iPhone."
+                content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: PhoneAlertRegistration.tone))
+                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 10, repeats: false)
+                let request = UNNotificationRequest(identifier: PhoneAlertRegistration.testID, content: content, trigger: trigger)
+                center.add(request) { error in
+                    if error != nil { call.reject("Could not schedule the local sound test.") }
+                    else { call.resolve() }
+                }
+            }
+        }
+    }
+
     @objc func enable(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             guard let url = self.bridge?.webView?.url, url.scheme == "https",
                   ["baustudentconnect.com", "www.baustudentconnect.com"].contains(url.host ?? ""),
                   let appId = call.getString("appId"), !appId.isEmpty else { call.reject("Unavailable on this page."); return }
-            PhoneAlertRegistration.shared.register(appId) { error in
-                if let error { call.reject(error) } else { PhoneAlertRegistration.shared.state(call) }
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
+                guard granted, error == nil else {
+                    call.reject("Allow notifications and sounds for BAU Connect in iPhone Settings.")
+                    return
+                }
+                DispatchQueue.main.async {
+                    PhoneAlertRegistration.shared.register(appId) { error in
+                        if let error { call.reject(error) } else { PhoneAlertRegistration.shared.state(call) }
+                    }
+                }
             }
         }
     }
