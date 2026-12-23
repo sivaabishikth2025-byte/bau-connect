@@ -35,7 +35,9 @@ export async function notifyEnrolledPhones(secret: string, id: string, expiresAt
       body: JSON.stringify({
         to: "/topics/bau-campus-emergencies", time_to_live: ttl, collapse_key: id.replace(/-/g, ""),
         data: { kind: "campus-emergency", alertId: id, expiresAt: String(expiresAt), message },
-        notification: { title, body: message, sound: "default" },
+        notification: { title, body: message,
+          // Enable only after verifying a signed build that includes the WAV.
+          sound: process.env.BAU_IOS_CAMPUS_TONE === "bundled" ? "BAUCampusAlert.wav" : "default" },
       }),
     });
     const result = await response.json();

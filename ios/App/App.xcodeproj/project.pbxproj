@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		EC0000000000000000000013 /* BAUCampusAlert.wav in Resources */ = {isa = PBXBuildFile; fileRef = EC0000000000000000000004 /* BAUCampusAlert.wav */; };
 		EC0000000000000000000011 /* Pushy in Frameworks */ = {isa = PBXBuildFile; productRef = EC0000000000000000000002; };
 		EC0000000000000000000012 /* CampusPhoneAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC0000000000000000000003; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
@@ -21,6 +22,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		EC0000000000000000000004 /* BAUCampusAlert.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = BAUCampusAlert.wav; sourceTree = "<group>"; };
 		EC0000000000000000000003 /* CampusPhoneAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampusPhoneAlerts.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
@@ -70,6 +72,7 @@
 			children = (
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
 				EC0000000000000000000003 /* CampusPhoneAlerts.swift */,
+				EC0000000000000000000004 /* BAUCampusAlert.wav */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -153,6 +156,7 @@
 				504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */,
 				50B271D11FEDC1A000F3C39B /* public in Resources */,
 				504EC30F1FED79650016851F /* Assets.xcassets in Resources */,
+				EC0000000000000000000013 /* BAUCampusAlert.wav in Resources */,
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,

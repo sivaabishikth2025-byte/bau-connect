@@ -27,6 +27,14 @@ During a live alert, the open app plays the pattern every six seconds on devices
 
 The local test cannot verify push delivery or lock-screen audio. Closed and locked phones receive one ordinary notification subject to system settings. The admin cannot force sound on these devices.
 
+## iOS lock-screen sound rollout
+
+The iOS app target includes `BAUCampusAlert.wav`, a single 13.6-second sound with three bursts. Run `node scripts/build-campus-tone.cjs --check` to verify the bundled file matches the in-app pattern. Rebuild it with `node scripts/build-campus-tone.cjs` if the pattern changes.
+
+Leave `BAU_IOS_CAMPUS_TONE` unset in production during validation. In the isolated test environment only, set it to `bundled` and redeploy the server. Confirm the resource is in the signed app bundle. Verify one notification with the app closed on a locked test iPhone, and verify fallback on the previous app version. Check foreground playback, Silent Mode, Focus and denied sound permission. Only enable the setting in production after approval, device testing and release of the updated iOS app. Unset it and redeploy to restore the default sound.
+
+The lock-screen sound plays once, and staff cannot stop an already delivered sound. It does not grant Critical Alerts or bypass user settings.
+
 ## Interpreting a send
 
 The admin previews the text and chooses **Send app notification**. The server publishes the instructions and records the sender before making a single Pushy topic request. The count in the confirmation is the number of devices targeted by Pushy. It does not establish that people heard or read the alert.

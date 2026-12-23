@@ -264,6 +264,37 @@ test("Pushy receives a generic, audible, expiring notification and a retry reuse
   assert.equal(f.docs.get(auditPath).receipt, "provider-id");
 });
 
+test("bundled iOS sound is opt-in and targets one push with a playable WAV in the app resources", async () => {
+  const f = fixture();
+  f.env.BAU_IOS_CAMPUS_TONE = "bundled";
+  assert.equal((await f.send()).status, 200);
+  assert.equal((await f.send()).status, 200);
+  assert.equal(f.requests.length, 1);
+  const notification = f.requests[0].body.notification;
+  assert.equal(notification.sound, "BAUCampusAlert.wav");
+  assert.equal(notification.interruption_level, undefined);
+  const project = readFileSync(path.resolve(__dirname, "../ios/App/App.xcodeproj/project.pbxproj"), "utf8");
+  const resources = project.slice(project.indexOf("/* Begin PBXResourcesBuildPhase"), project.indexOf("/* End PBXResourcesBuildPhase"));
+  assert.ok(resources.includes(notification.sound + " in Resources"));
+  const wave = readFileSync(path.resolve(__dirname, "../ios/App/App", notification.sound));
+  assert.equal(wave.toString("ascii", 0, 4), "RIFF");
+  assert.equal(wave.toString("ascii", 8, 16), "WAVEfmt ");
+  assert.equal(wave.readUInt32LE(4), wave.length - 8);
+  assert.equal(wave.readUInt16LE(20), 1);
+  assert.equal(wave.readUInt16LE(22), 1);
+  assert.equal(wave.readUInt16LE(34), 16);
+  assert.equal(wave.toString("ascii", 36, 40), "data");
+  assert.equal(wave.readUInt32LE(40), wave.length - 44);
+  const rate = wave.readUInt32LE(24);
+  assert.equal(rate, 22050);
+  assert.equal((wave.length - 44) / (2 * rate), 13.6);
+  for (const burst of [0, 6, 12]) {
+    let power = 0;
+    for (let i = 0; i < rate; i++) power += (wave.readInt16LE(44 + 2 * (rate * burst + i)) / 32768) ** 2;
+    assert.ok(Math.sqrt(power / rate) > 0.18);
+  }
+});
+
 test("a definite provider rejection permits a retry with the original expiry", async () => {
   const f = fixture();
   f.transport.response = () => Response.json({ code: "NO_RECIPIENTS" }, { status: 400 });
