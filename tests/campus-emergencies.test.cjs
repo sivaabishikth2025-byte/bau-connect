@@ -300,19 +300,102 @@ test("a retry during dispatch, after an audit outage, or after expiry cannot dup
   assert.equal((await f.send()).status, 410); assert.equal(f.requests.length, 1);
 });
 
-test("the foreground chime requires a user gesture and skips hidden, stale, expired and replayed alerts", async () => {
-  let notes = 0;
+function audioFixture(initial = "running") {
+  const sources = [], statuses = [], document = { visibilityState: "visible" };
+  let audio, now = 1000;
   class AudioContext {
-    state = "running"; currentTime = 0; resume() { return Promise.resolve(); }
-    createOscillator() { return { frequency: {}, connect() {}, start() { notes++; }, stop() {} }; }
-    createGain() { return { connect() {}, gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} } }; }
+    state = initial; currentTime = 1; sampleRate = 24000;
+    constructor() { audio = this; }
+    resume() { return Promise.resolve(); }
+    close() { this.state = "closed"; return Promise.resolve(); }
+    createBuffer(_, length) {
+      const samples = new Float32Array(length);
+      return { samples, getChannelData: () => samples };
+    }
+    createBufferSource() {
+      const source = { stops: [], connect() {}, start() { this.started = true; },
+        disconnect() { this.disconnected = true; }, stop(time) { this.stops.push(time); } };
+      sources.push(source);
+      return source;
+    }
   }
-  const document = { visibilityState: "visible" };
-  const sound = load("src/lib/campus-alert-sound.ts", {}, { window: { AudioContext }, AudioContext, document, Date: { now: () => 100 } });
-  sound.soundNewAlert("a", 110, 300); assert.equal(notes, 0);
-  await sound.enableSound(); assert.equal(notes, 2);
-  sound.soundNewAlert("old", 90, 200); sound.soundNewAlert("expired", 110, 99);
-  document.visibilityState = "hidden"; sound.soundNewAlert("a", 110, 300); assert.equal(notes, 2);
-  document.visibilityState = "visible"; sound.soundNewAlert("a", 110, 300); sound.soundNewAlert("a", 110, 300); assert.equal(notes, 4);
-  sound.disableSound(); sound.soundNewAlert("b", 110, 300); assert.equal(notes, 4);
+  const lib = load("src/lib/campus-alert-sound.ts", {}, { window: { AudioContext }, document, Date: { now: () => now } });
+  const alarm = new lib.CampusAlarm(status => statuses.push(status));
+  return { alarm, sources, statuses, document, get audio() { return audio; }, advance: ms => { now += ms; } };
+}
+
+test("one repeating alarm uses four audible pulses and a quiet interval, with an audio-clock expiry", () => {
+  const { alarm, sources, statuses } = audioFixture();
+  alarm.update(true, 61000);
+  assert.equal(sources.length, 1);
+  const [source] = sources;
+  assert.ok(source.started && source.loop);
+  assert.equal(source.stops.at(-1), 61);
+  assert.equal(statuses.at(-1), "playing");
+  const samples = source.buffer.samples;
+  assert.equal(samples.length, 24000 * 6);
+  for (let i = 0; i < 4; i++) {
+    const pulse = samples.slice(i * 9600, (i + 1) * 9600);
+    assert.ok(Math.max(...pulse) > 0.3 && Math.min(...pulse) < -0.3);
+    assert.ok(pulse.every(x => Math.abs(x) < 0.41));
+  }
+  assert.ok(samples.slice(38400).every(x => x === 0));
+});
+
+test("overlaps and identical snapshots share a player, early end stops immediately", () => {
+  const { alarm, sources, statuses } = audioFixture();
+  for (const until of [31000, 31000, 61000, 31000]) alarm.update(true, until);
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0].stops.at(-1), 31);
+  alarm.update(true, 0);
+  assert.equal(sources[0].stops.at(-1), undefined);
+  assert.ok(sources[0].disconnected);
+  assert.equal(statuses.at(-1), "idle");
+  alarm.update(true, 65000);
+  assert.equal(sources.length, 2);
+  alarm.dispose();
+  assert.ok(sources[1].disconnected);
+});
+
+test("disabled, expired and hidden alerts do not start audio and permission changes stop it", () => {
+  const f = audioFixture();
+  f.alarm.update(false, 65000); f.alarm.unlock();
+  f.alarm.update(true, 1000);
+  f.document.visibilityState = "hidden";
+  f.alarm.update(true, 65000);
+  assert.equal(f.sources.length, 0);
+  f.document.visibilityState = "visible";
+  f.alarm.update(true, 65000);
+  f.alarm.update(false, 65000);
+  assert.ok(f.sources[0].disconnected);
+  f.alarm.unlock();
+  assert.equal(f.sources.length, 1);
+});
+
+test("a suspended context can resume while active but never resurrects ended or expired alerts", async () => {
+  for (const end of ["early", "expiry", "logout", "active"]) {
+    const f = audioFixture("suspended");
+    f.alarm.update(true, 31000);
+    assert.equal(f.statuses.at(-1), "blocked");
+    assert.equal(f.sources.length, 0);
+    if (end === "early") f.alarm.update(true, 0);
+    if (end === "expiry") f.advance(31000);
+    if (end === "logout") f.alarm.dispose();
+    f.audio.state = "running";
+    f.audio.onstatechange?.();
+    await Promise.resolve();
+    assert.equal(f.sources.length, end === "active" ? 1 : 0);
+  }
+});
+
+test("a local sound preview plays once and yields to a live alert", async () => {
+  const f = audioFixture("suspended");
+  f.alarm.update(true, 0); f.alarm.unlock(true);
+  f.audio.state = "running"; f.audio.onstatechange();
+  await Promise.resolve();
+  assert.equal(f.sources.length, 1);
+  assert.equal(f.sources[0].loop, false);
+  f.alarm.update(true, 65000);
+  assert.ok(f.sources[0].disconnected);
+  assert.ok(f.sources[1].loop);
 });

@@ -1,86 +1,72 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Capacitor } from "@capacitor/core";
-import { useEffect, useState } from "react";
-import { collection, onSnapshot, query, Timestamp, where } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { disableSound, enableSound, soundEnabled, soundNewAlert } from "@/lib/campus-alert-sound";
+import { Siren, Volume2 } from "lucide-react";
+import { useActiveCampusAlerts } from "./CampusAlertsProvider";
 
-type Alert = { id: string; title: string; body: string; issued: number; expires: number };
+export function AlarmStatus() {
+  const { enabled, status, play, supported, connection } = useActiveCampusAlerts();
+  if (connection !== "live") return <p className="mt-1 text-sm">Reconnecting to check if this alert is still active.</p>;
+  if (supported && !enabled) return <Link className="block mt-2 text-sm font-bold underline" href="/notifications#phone-alerts">Check phone alert settings</Link>;
+  if (status === "unavailable") return <p className="mt-1 text-sm">Sound unavailable. Follow the written instructions.</p>;
+  if (status === "playing") return <p className="flex items-center gap-1.5 mt-2 text-xs font-bold">
+    <Volume2 size={15} aria-hidden="true" /> Repeating in-app tone
+  </p>;
+  return <button type="button" className="mt-2 rounded-xl bg-white px-3 py-2 text-sm text-red-900 font-bold border border-red-200"
+    onClick={() => play()}>{enabled ? "Tap to play alert sound" : "Enable in-app alert sound"}</button>;
+}
 
-export function useActiveCampusAlerts(showCountdown = false) {
-  const [alerts, setAlerts] = useState<Alert[]>([]);
-  const [connection, setConnection] = useState<"loading" | "offline" | "live">("loading");
-  const [now, setNow] = useState(Date.now);
-  const [nativeAlerts, setNativeAlerts] = useState(false);
-  useEffect(() => {
-    const nativeSound = Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("CampusPhoneAlerts");
-    setNativeAlerts(nativeSound);
-    const active = query(collection(db, "campusEmergencies"), where("expiresAt", ">", Timestamp.now()));
-    return onSnapshot(active, { includeMetadataChanges: true }, snap => {
-      setConnection(snap.metadata.fromCache ? "offline" : "live");
-      setNow(Date.now());
-      const received = snap.docs.filter(doc => !doc.data().endedAt).map(doc => {
-        const data = doc.data();
-        return { id: doc.id, title: data.title, body: data.body,
-          issued: data.issuedAt.toMillis(), expires: data.expiresAt.toMillis() };
-      }).sort((a, b) => b.issued - a.issued);
-      setAlerts(received);
-      if (!nativeSound && !snap.metadata.fromCache) {
-        for (const alert of received) soundNewAlert(alert.id, alert.issued, alert.expires);
-      }
-    }, () => setConnection("offline"));
-  }, []);
-  const active = alerts.filter(alert => alert.expires > now);
-  const nextExpiry = active.reduce((next, alert) => Math.min(next, alert.expires), Infinity);
-  useEffect(() => {
-    const refresh = () => setNow(Date.now());
-    // Refresh the admin countdown and stay within the browser's maximum timeout.
-    const timer = Number.isFinite(nextExpiry)
-      ? window.setTimeout(refresh, Math.min(showCountdown ? 10000 : 2_000_000_000, Math.max(0, nextExpiry - Date.now()) + 1))
-      : undefined;
-    document.addEventListener("visibilitychange", refresh);
-    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", refresh); };
-  }, [nextExpiry, now, showCountdown]);
-  return { active, connection, nativeAlerts, now };
+export function CampusAlertHeader() {
+  const { active } = useActiveCampusAlerts();
+  if (!active.length) return null;
+  return <div role="alert" className="sticky top-[calc(var(--safe-top)+0.5rem)] md:top-20 z-20 bg-red-900 text-white p-4 rounded-2xl mb-3 shadow-lg">
+    <h2 className="flex items-center gap-2 font-black">
+      <Siren size={20} aria-hidden="true" />
+      <a href="#campus-instructions" className="underline underline-offset-4">
+        Campus emergency{active.length > 1 ? " alerts (" + active.length + ")" : " alert"}
+      </a>
+    </h2>
+    <AlarmStatus />
+  </div>;
 }
 
 export default function CampusEmergencyFeed() {
-  const { active, connection, nativeAlerts } = useActiveCampusAlerts();
-  const [audible, setAudible] = useState(soundEnabled);
-  const [soundIssue, setSoundIssue] = useState("");
+  const { active, connection, enabled, supported, status, play, disable } = useActiveCampusAlerts();
   const inbox = usePathname() === "/notifications";
   if (inbox) return (
-    <section aria-label="Active campus emergency alerts" aria-live="polite">
-      {connection === "offline" && <p className="mb-3 bg-white p-3 rounded-xl text-sm">Waiting for a connection to check campus emergency alerts.</p>}
+    <section id="campus-instructions" className="scroll-mt-44" aria-label="Active campus emergency alerts" aria-live="polite">
+      {connection === "offline" && !active.length && <p className="mb-3 bg-white p-3 rounded-xl text-sm">Waiting for a connection to check campus emergency alerts.</p>}
       {connection === "live" && !active.length && <p className="mb-3 text-sm font-bold text-white">No active campus emergency alerts.</p>}
       {active.map(alert => <article key={alert.id} className="rounded-2xl mb-3 border-l-4 border-red-700 bg-red-50 p-4 text-red-950 break-words">
-        <div className="font-bold text-sm">Campus emergency alert</div>
-        <h2 className="font-black text-lg">{alert.title}</h2>
+        <h3 className="font-black text-lg">{alert.title}</h3>
         <p className="whitespace-pre-wrap my-2">{alert.body}</p>
         <small>Issued {new Date(alert.issued).toLocaleString()} · Active until {new Date(alert.expires).toLocaleString()}</small>
       </article>)}
-      {!nativeAlerts && <div className="rounded-2xl bg-white p-4 mb-4 text-gray-900">
-        <h2 className="font-bold">In-app alert sound</h2>
-        <p className="my-1 text-sm">Play a chime for new campus emergency alerts while BAU Connect is open on this device.</p>
-        <button className="my-1 text-sm font-bold underline" aria-pressed={audible} onClick={async () => {
-          setSoundIssue("");
-          try {
-            if (audible) disableSound(); else await enableSound();
-            setAudible(soundEnabled());
-          } catch (error) { setSoundIssue(error instanceof Error ? error.message : "Unable to enable sound."); }
-        }}>{audible ? "Turn sound off" : "Enable and preview sound"}</button>
-        {soundIssue && <p role="status" className="text-sm">{soundIssue}</p>}
+      {!active.length && <div className="rounded-2xl bg-white p-4 mb-4 text-gray-900">
+        <h2 className="flex items-center gap-2 font-bold"><Volume2 size={18} aria-hidden="true" /> In-app alert sound</h2>
+        <p className="mt-1 text-sm">While BAU Connect is open and connected, the tone repeats every six seconds until staff end the alert or it expires.</p>
+        {supported && !enabled ? <p className="mt-2 text-sm font-bold">Check your phone alert settings below to enable sound.</p> :
+          <>
+            <p className="mt-2 text-sm">A test plays once here. It sends no notification and does not test the lock screen.</p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <button type="button" className="rounded-xl bg-primary text-white py-2.5 px-4 text-sm font-bold" onClick={() => play(true)}>
+                {enabled ? "Test sound on this device" : "Enable and test sound"}
+              </button>
+              {!supported && enabled && <button type="button" className="text-sm font-bold underline" onClick={disable}>Turn sound off</button>}
+            </div>
+            {status === "playing" && <p role="status" className="mt-2 text-sm">Playing the test tone. If silent, check media volume and audio output.</p>}
+            {(status === "blocked" || status === "unavailable") && <p role="status" className="mt-2 text-sm">Unable to play audio. Check your device settings and try again.</p>}
+          </>}
       </div>}
     </section>
   );
   if (!active.length) return null;
-  return <aside role="alert" className="campus-alert-banner fixed z-[65] mx-auto max-w-xl overflow-y-auto rounded-2xl bg-red-900 text-white shadow-lg">
-    <Link href="/notifications" className="block p-4">
-      <strong>Campus emergency alert</strong>
-      <span className="block break-words">{active[0].title}</span>
+  return <aside role="alert" className="campus-alert-banner fixed z-[65] mx-auto max-w-xl overflow-y-auto rounded-2xl bg-red-900 text-white shadow-lg p-4">
+    <Link href="/notifications" className="block">
+      <strong className="flex items-center gap-2"><Siren size={20} aria-hidden="true" /> Campus emergency alert</strong>
+      <span className="block break-words font-bold mt-1">{active[0].title}</span>
       <span className="text-sm underline">Read {active.length > 1 ? "all active alerts" : "instructions"}</span>
     </Link>
+    <AlarmStatus />
   </aside>;
 }

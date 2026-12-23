@@ -75,7 +75,7 @@ export default function CampusEmergencyComposer({ user, endedId }: { user: User;
         <p className="whitespace-pre-wrap mt-1">{body.trim()}</p>
         <p className="font-bold text-sm mt-3">{attempted ? "Original duration" : "Active for"} · {duration}</p>
       </div>
-      <p className="text-sm text-gray-700">This sends a notification to all enrolled phones. Verified BAU users can read the instructions in the app. You can end this alert early.</p>
+      <p className="text-sm text-gray-700">This sends one notification to enrolled phones. Phone settings control its sound. The in-app tone repeats only while BAU Connect is open, connected and sound is enabled. You can end this alert early.</p>
       <div className="flex flex-wrap gap-3 items-center">
         {!busy && <button type="button" className="py-3 px-4 text-sm font-bold rounded-xl border border-gray-300" onClick={() => {
           setStatus("");

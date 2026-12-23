@@ -19,6 +19,14 @@ In **Admin → Campus Alerts**, enter the headline and instructions. Choose **Mi
 
 Ending an alert records the end time and admin ID in the private dispatch record and blocks retries of that alert. It does not send an all-clear. The server attempts to cancel pending delivery through [Pushy's notification deletion API](https://pushy.me/docs/api/notification-deletion) when a receipt is available. Already delivered notifications cannot be recalled. If cancellation is unconfirmed, check the provider history. A queued notification may still appear, but opening the app shows only current instructions after synchronization.
 
+## Checking sound
+
+In **Your alerts**, use **Test sound on this device** when no alert is active. It plays four notes once through the app and sends nothing. On the web, choose **Enable and test sound** to opt in. On an enrolled phone, check that BAU Connect has notification and sound permission. If iOS reports sound is off, open **Settings → Notifications → BAU Connect** and check **Allow Notifications** and **Sounds**. Also check Silent Mode, Focus and the volume for ringtones and alerts.
+
+During a live alert, the open app plays the pattern every six seconds on devices with sound enabled. If the device needs a tap to start audio, use **Tap to play alert sound**. Reading the instructions does not dismiss the alert. One pattern plays even when several alerts overlap. It stops when the last alert ends or expires, or when the app loses its live connection, moves to the background or signs out. The app checks for current instructions before restarting the tone.
+
+The local test cannot verify push delivery or lock-screen audio. Closed and locked phones receive one ordinary notification subject to system settings. The admin cannot force sound on these devices.
+
 ## Interpreting a send
 
 The admin previews the text and chooses **Send app notification**. The server publishes the instructions and records the sender before making a single Pushy topic request. The count in the confirmation is the number of devices targeted by Pushy. It does not establish that people heard or read the alert.

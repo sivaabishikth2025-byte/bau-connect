@@ -6,7 +6,7 @@ import {
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import Navbar from "@/components/Navbar";
-import CampusEmergencyFeed from "@/components/CampusEmergencyFeed";
+import CampusEmergencyFeed, { CampusAlertHeader } from "@/components/CampusEmergencyFeed";
 import PhoneAlertSettings from "@/components/PhoneAlertSettings";
 import { AppStarfield, appPageBg } from "@/components/AppShell";
 import { InboxItem } from "@/types";
@@ -49,7 +49,7 @@ export default function NotificationsPage() {
   };
 
   return (
-    <div className="min-h-screen app-bottom-pad md:pb-0 md:pt-20 relative overflow-x-hidden" style={{ background: appPageBg }}>
+    <div className="min-h-screen app-bottom-pad md:pb-0 md:pt-20 relative overflow-x-clip" style={{ background: appPageBg }}>
       <AppStarfield />
       <Navbar />
       <div className="max-w-2xl mx-auto px-4 pt-6 sm:pt-8 relative z-10">
@@ -70,6 +70,7 @@ export default function NotificationsPage() {
         {!loading && !user?.emailVerified && <p className="bg-white p-4 rounded-2xl mb-4">
           <Link href={user ? "/verify-email" : "/login"} className="font-bold underline">{user ? "Verify your BAU email" : "Sign in with your BAU account"}</Link> to read campus emergency instructions.
         </p>}
+        {user?.emailVerified && <CampusAlertHeader />}
         {user?.emailVerified && <div key={user.uid}>
           <CampusEmergencyFeed />
           <PhoneAlertSettings />

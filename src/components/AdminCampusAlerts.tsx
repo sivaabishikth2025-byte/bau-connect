@@ -3,13 +3,14 @@ import { useEffect, useState } from "react";
 import type { User } from "firebase/auth";
 import { Clock, Radio, Siren } from "lucide-react";
 import { safetyRequest } from "@/lib/safety";
-import { useActiveCampusAlerts } from "./CampusEmergencyFeed";
+import { useActiveCampusAlerts } from "./CampusAlertsProvider";
+import { AlarmStatus } from "./CampusEmergencyFeed";
 import CampusEmergencyComposer from "./CampusEmergencyComposer";
 
 type Props = { user: User; selected: boolean; open: () => void };
 
 export default function AdminCampusAlerts({ user, selected, open }: Props) {
-  const { active, connection, now } = useActiveCampusAlerts(selected);
+  const { active, connection, now } = useActiveCampusAlerts();
   const [confirm, setConfirm] = useState("");
   const [ending, setEnding] = useState("");
   const [endedId, setEndedId] = useState("");
@@ -37,12 +38,15 @@ export default function AdminCampusAlerts({ user, selected, open }: Props) {
   }
 
   if (!selected) return hasAlerts ? (
-    <button type="button" onClick={() => { open(); window.scrollTo(0, 0); }}
+    <aside role="alert"
       className="campus-alert-banner fixed z-[65] mx-auto max-w-xl overflow-y-auto rounded-2xl bg-red-900 p-4 text-left text-white shadow-lg">
-      <strong className="flex items-center gap-2"><Siren size={18} /> Campus Alerts ({active.length})</strong>
-      <span className="block break-words">{active[0].title}</span>
-      <span className="text-sm underline">Manage active alerts</span>
-    </button>
+      <button type="button" className="block text-left w-full" onClick={() => { open(); window.scrollTo(0, 0); }}>
+        <strong className="flex items-center gap-2"><Siren size={18} /> Campus Alerts ({active.length})</strong>
+        <span className="block break-words">{active[0].title}</span>
+        <span className="text-sm underline">Manage active alerts</span>
+      </button>
+      <AlarmStatus />
+    </aside>
   ) : null;
 
   return <section aria-label="Campus Alerts" className="space-y-4 text-gray-900">
@@ -52,6 +56,7 @@ export default function AdminCampusAlerts({ user, selected, open }: Props) {
         Active alerts
         {hasAlerts && <span className="rounded-full bg-red-100 px-2.5 text-sm text-red-900">{active.length}</span>}
       </h2>
+      {hasAlerts && <AlarmStatus />}
       {connection === "loading" && <p role="status" className="mt-2 text-sm text-gray-600">Checking for active alerts…</p>}
       {connection === "offline" && <p role="status" className="mt-2 text-sm text-amber-900">Waiting for a connection. The alert list may be out of date.</p>}
       {connection === "live" && !hasAlerts && <p className="mt-1 text-sm text-gray-600">No active campus alerts.</p>}
@@ -74,7 +79,7 @@ export default function AdminCampusAlerts({ user, selected, open }: Props) {
           </div>
           {confirm === alert.id && <div className="mt-4 border-t border-red-200 pt-4">
             <p className="font-bold">End “{alert.title}” now?</p>
-            <p className="mt-1 text-sm">This removes the instructions from the app and tries to cancel pending notifications. Delivered notifications stay on phones. No all-clear will be sent.</p>
+            <p className="mt-1 text-sm">This removes these instructions and stops the in-app tone on connected devices if no other alerts are active. We’ll try to cancel pending notifications. Delivered notifications stay on phones. No all-clear will be sent.</p>
             <div className="flex flex-wrap items-center gap-2 mt-3">
               <button type="button" autoFocus disabled={!!ending} onClick={() => setConfirm("")}
                 className="px-3 py-3 text-sm font-bold rounded-xl bg-white border border-gray-300">Keep active</button>
