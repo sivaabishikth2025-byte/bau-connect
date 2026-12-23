@@ -1,0 +1,117 @@
+name: BAU Connect iOS 1.0.3 build 5
+
+on:
+  push:
+    branches: ['release/ios-1.0.3-5']
+    paths: ['.github/workflows/ios-103-upload.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bau-ios-103-5
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    if: github.repository == 'sivaabishikth2025-byte/bau-connect' && github.actor == 'sivaabishikth2025-byte' && github.ref == 'refs/heads/release/ios-1.0.3-5'
+    environment: bau-ios-103-build5
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      CAPACITOR_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Check out the tested release source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ba79cf17d9cffb3fe1783f88b2bf8d3d2305ba3a
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Build and check the release before requesting credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = ba79cf17d9cffb3fe1783f88b2bf8d3d2305ba3a
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/cap sync ios
+          archive="$RUNNER_TEMP/BAU.xcarchive"
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$archive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
+          app="$archive/Products/Applications/App.app"
+          python3 - "$app" <<'PY'
+          import json, pathlib, plistlib, sys
+          app = pathlib.Path(sys.argv[1])
+          info = plistlib.loads((app / 'Info.plist').read_bytes())
+          assert info['CFBundleIdentifier'] == 'com.baustudentconnect.app'
+          assert (info['CFBundleShortVersionString'], info['CFBundleVersion']) == ('1.0.3', '5')
+          assert tuple(map(int, info['DTPlatformVersion'].split('.'))) >= (27, 1)
+          assert all('UIInterfaceOrientation'+x in info['UISupportedInterfaceOrientations'] for x in ('Portrait','LandscapeLeft','LandscapeRight'))
+          assert json.loads((app/'capacitor.config.json').read_text())['server']['url']=='https://baustudentconnect.com'
+          assert (app/'public/index.html').is_file()
+          import hashlib
+          assert hashlib.sha256((app / 'BAUCampusAlert.wav').read_bytes()).hexdigest() == '1f3ddd42ace9b2a82b8d9d05c57f90124cbb1cdfee1c51535019bcc788fbb6f0'
+          assert b'testLockScreenSound' in (app / info['CFBundleExecutable']).read_bytes()
+          assert b'CampusPhoneAlertsPlugin' in (app / info['CFBundleExecutable']).read_bytes()
+          assert plistlib.loads(pathlib.Path('ios/App/App/App.entitlements').read_bytes())['aps-environment'] == 'development'
+          opts = dict(method='app-store-connect', destination='export', signingStyle='automatic',
+                      teamID='V657Z6N65A', manageAppVersionAndBuildNumber=False, uploadSymbols=True)
+          (app.parents[3]/'ExportOptions.plist').write_bytes(plistlib.dumps(opts))
+          print('Verified BAU Connect 1.0.3 (5) archive and website')
+          PY
+          for item in "$app"/Frameworks/*.framework "$app"/Frameworks/*.dylib; do
+            if [[ -e "$item" ]]; then codesign --force --sign - "$item"; fi
+          done
+          codesign --force --sign - --entitlements ios/App/App/App.entitlements --generate-entitlement-der "$app"
+      - name: Sign with Apple, verify the IPA and upload only build 5
+        shell: bash
+        env:
+          ASC_IDS: ${{ secrets.BAU_ASC_IDS }}
+          ASC_P8: ${{ secrets.BAU_ASC_P8 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$ASC_IDS" =~ ^[A-Fa-f0-9-]{36}:[A-Z0-9]{10}$ && -n "$ASC_P8" ]] || { echo 'Missing signing configuration'; exit 1; }
+          IFS=: read -r issuer keyid <<< "$ASC_IDS"
+          tmp="$(mktemp -d "$RUNNER_TEMP/apple.XXXXXXXX")"
+          trap 'rm -rf -- "$tmp"' EXIT
+          cd "$tmp"
+          mkdir private_keys
+          key="$tmp/private_keys/AuthKey_$keyid.p8"
+          printf '%s\n' "$ASC_P8" | tr -d '\r' > "$key"
+          unset ASC_P8 ASC_IDS
+          openssl pkey -in "$key" -noout >/dev/null
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/BAU.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$tmp/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$key" \
+            -authenticationKeyID "$keyid" -authenticationKeyIssuerID "$issuer"
+          ipas=( "$tmp"/export/*.ipa )
+          [[ "${#ipas[@]}" == 1 && -f "${ipas[0]}" ]]
+          ipa="${ipas[0]}"
+          ditto -x -k "$ipa" unpacked
+          app=unpacked/Payload/App.app
+          codesign --verify --deep --strict "$app"
+          codesign -d --entitlements :- "$app" > signed.plist
+          python3 - "$app" <<'PY'
+          import pathlib, plistlib, sys
+          app = pathlib.Path(sys.argv[1])
+          info = plistlib.loads((app/'Info.plist').read_bytes())
+          ent = plistlib.loads(pathlib.Path('signed.plist').read_bytes())
+          assert info['CFBundleIdentifier'] == 'com.baustudentconnect.app'
+          assert (info['CFBundleShortVersionString'], info['CFBundleVersion']) == ('1.0.3','5')
+          assert ent['application-identifier'] == 'V657Z6N65A.com.baustudentconnect.app'
+          assert not ent.get('get-task-allow', False)
+          assert ent.get('aps-environment') == 'production', 'Distribution signing did not enable production push'
+          import hashlib
+          assert hashlib.sha256((app / 'BAUCampusAlert.wav').read_bytes()).hexdigest() == '1f3ddd42ace9b2a82b8d9d05c57f90124cbb1cdfee1c51535019bcc788fbb6f0'
+          assert b'testLockScreenSound' in (app / info['CFBundleExecutable']).read_bytes()
+          assert b'CampusPhoneAlertsPlugin' in (app / info['CFBundleExecutable']).read_bytes()
+          assert set(ent['com.apple.developer.associated-domains']) == {'applinks:baustudentconnect.com','applinks:www.baustudentconnect.com'}
+          print('Verified signed alert sound, version, app ID, production push and associated domains')
+          PY
+          export API_PRIVATE_KEYS_DIR="$tmp/private_keys"
+          xcrun altool --upload-app --type ios --file "$ipa" --apiKey "$keyid" --apiIssuer "$issuer"
