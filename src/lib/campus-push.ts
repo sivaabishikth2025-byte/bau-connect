@@ -7,6 +7,20 @@ export function pushConfiguration() {
 type PushOutcome = { status: "accepted"; receipt: string; devices: number } |
   { status: "rejected"; reason: string } | { status: "unknown" };
 
+// Only the receipt stored on the server may be used to cancel a queued push.
+export async function cancelPendingPush(receipt: string): Promise<boolean> {
+  const config = pushConfiguration();
+  if (!config || !/^[A-Za-z0-9_-]{1,256}$/.test(receipt)) return false;
+  const url = new URL("https://api.pushy.me/pushes/" + receipt);
+  url.searchParams.set("api_key", config.secret);
+  try {
+    const response = await fetch(url, {
+      method: "DELETE", redirect: "error", cache: "no-store", signal: AbortSignal.timeout(5000),
+    });
+    return response.ok && (await response.json())?.success === true;
+  } catch { return false; }
+}
+
 export async function notifyEnrolledPhones(secret: string, id: string, expiresAt: number): Promise<PushOutcome> {
   const ttl = Math.floor((expiresAt - Date.now()) / 1000);
   if (ttl <= 0) return { status: "rejected", reason: "This alert has expired." };

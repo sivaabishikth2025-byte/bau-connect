@@ -7,6 +7,7 @@ import {
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import Navbar from "@/components/Navbar";
+import AdminCampusAlerts from "@/components/AdminCampusAlerts";
 import { AppStarfield, appPageBg } from "@/components/AppShell";
 import {
   APP_NAME, CAMPUS_LOCATIONS, VOLUNTEER_APP_STATUSES, VOLUNTEER_CATEGORIES,
@@ -18,17 +19,27 @@ import { safetyRequest } from "@/lib/safety";
 import { hiredCount, syncHiredRoster } from "@/lib/volunteer";
 import { downloadCsv } from "@/lib/csv";
 import {
-  Bell, HandHeart, Shield, Trash2, Users, X, Plus, Megaphone, Newspaper, ClipboardList, Clock, FileSpreadsheet
+  Bell, HandHeart, Shield, Siren, Trash2, Users, X, Plus, Megaphone, Newspaper, ClipboardList, Clock, FileSpreadsheet
 } from "lucide-react";
 import Link from "next/link";
 import { format } from "date-fns";
 
-type Tab = "overview" | "volunteers" | "applications" | "hours" | "reports" | "users" | "feed" | "announce";
+type Tab = "overview" | "alerts" | "volunteers" | "applications" | "hours" | "reports" | "users" | "feed" | "announce";
 
 export default function AdminPage() {
   const { user, profile, loading, isAdmin } = useAuth();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("overview");
+  useEffect(() => {
+    if (window.location.hash === "#campus-alerts") setTab("alerts");
+  }, []);
+  function selectTab(next: Tab) {
+    setTab(next);
+    if (next === "alerts" || window.location.hash === "#campus-alerts") {
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search +
+        (next === "alerts" ? "#campus-alerts" : ""));
+    }
+  }
   const [jobs, setJobs] = useState<(VolunteerJob & { id: string })[]>([]);
   const [people, setPeople] = useState<(UserProfile & { id: string })[]>([]);
   const [posts, setPosts] = useState<(Activity & { id: string })[]>([]);
@@ -232,7 +243,7 @@ export default function AdminPage() {
   const openJobs = useMemo(() => jobs.filter(j => (j.status || "active") === "active"), [jobs]);
   const totalHours = useMemo(() => logs.reduce((n, l) => n + Number(l.hours || 0), 0), [logs]);
 
-  if (loading || !isAdmin) {
+  if (loading || !isAdmin || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: appPageBg }}>
         <div className="w-8 h-8 border-4 border-white border-t-transparent rounded-full animate-spin" />
@@ -242,6 +253,7 @@ export default function AdminPage() {
 
   const tabs: { id: Tab; label: string; icon: typeof Shield }[] = [
     { id: "overview", label: "Overview", icon: Shield },
+    { id: "alerts", label: "Campus Alerts", icon: Siren },
     { id: "volunteers", label: "Roles", icon: HandHeart },
     { id: "applications", label: "Applications", icon: ClipboardList },
     { id: "hours", label: "Hours", icon: Clock },
@@ -258,15 +270,17 @@ export default function AdminPage() {
       <div className="max-w-4xl mx-auto px-4 pt-8 relative z-10">
         <p className="text-[11px] font-bold uppercase tracking-widest text-secondary mb-1">Staff only</p>
         <h1 className="text-3xl font-black text-white flex items-center gap-2 mb-1"><Shield size={26} /> Admin</h1>
-        <p className="text-white/50 text-sm mb-5">Volunteer hiring, hours, and campus reports.</p><Link href="/admin/safety" className="inline-block bg-white text-primary rounded-xl px-4 py-3 mb-5 font-bold">Safety reports & account deletion requests</Link>
+        <p className="text-white/75 text-sm mb-5">Campus alerts, volunteer hiring, hours, and reports.</p><Link href="/admin/safety" className="inline-block bg-white text-primary rounded-xl px-4 py-3 mb-5 font-bold">Safety reports & account deletion requests</Link>
 
-        <div className="flex gap-2 overflow-x-auto pb-3 mb-5 scrollbar-hide">
+        <div className="flex gap-2 md:gap-1.5 overflow-x-auto pb-3 mb-5 scrollbar-hide">
           {tabs.map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)} className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-bold ${tab === t.id ? "bg-white text-primary" : "bg-white/10 text-white/70"}`}>
+            <button key={t.id} aria-pressed={tab === t.id} onClick={() => selectTab(t.id)} className={`shrink-0 inline-flex items-center gap-1.5 px-3 md:px-2 py-3 rounded-2xl text-xs font-bold ${tab === t.id ? "bg-white text-primary" : "bg-white/10 text-white/80"}`}>
               <t.icon size={14} /> {t.label}
             </button>
           ))}
         </div>
+
+        <AdminCampusAlerts key={user.uid} user={user} selected={tab === "alerts"} open={() => selectTab("alerts")} />
 
         {tab === "overview" && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -449,11 +463,6 @@ export default function AdminPage() {
           </div>
         )}
 
-        {tab === "announce" && (
-          <Link href="/notifications#campus-emergency" className="inline-block mb-4 text-white font-bold underline">
-            Issue a campus emergency alert
-          </Link>
-        )}
         {tab === "announce" && (
           <form onSubmit={async e => {
             e.preventDefault();

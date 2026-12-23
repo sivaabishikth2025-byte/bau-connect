@@ -8,10 +8,12 @@ import { restoreSoundAfterInteraction } from "@/lib/campus-alert-sound";
 
 export default function NotificationsProvider({ children }: { children: React.ReactNode }) {
   useNotifications();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const pathname = usePathname();
   useEffect(() => {
     if (user?.emailVerified) return restoreSoundAfterInteraction();
   }, [user]);
-  return <>{children}{user?.emailVerified && pathname !== "/notifications" && <CampusEmergencyFeed key={user.uid} />}</>;
+  // These pages render their own live feed so the floating banner never covers the controls.
+  const inline = pathname === "/notifications" || (isAdmin && pathname === "/admin");
+  return <>{children}{user?.emailVerified && !inline && <CampusEmergencyFeed key={user.uid} />}</>;
 }

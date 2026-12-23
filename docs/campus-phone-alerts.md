@@ -11,6 +11,14 @@ The four verified accounts in `src/lib/admin.ts` can issue an alert from the adm
 5. Use an isolated Pushy app, a separate Firebase test project and a test deployment for the first end-to-end exercise. Test builds must load that test deployment and explicitly trust its exact host for enrollment. Production shells trust only the BAU Connect domain. Test once on an enrolled iPhone and once on an enrolled Android phone with the app closed and screen locked. Verify the sound with notifications allowed, tap to read the matching instructions, and verify expiry and denied-permission behavior. Keep the test audience isolated from production.
 6. For rollout, publish the approved native updates, deploy the production web app and rules, and invite users to enable phone alerts. The free provider tier covers up to 100 devices. Confirm that the selected account plan covers the intended audience.
 
+## Managing an alert
+
+In **Admin → Campus Alerts**, enter the headline and instructions. Choose **Minutes** or **Hours** and enter a whole number. For an hour and a half, enter 90 minutes. The minimum is one minute and the maximum follows the [Pushy delivery limit](https://pushy.me/docs/api/send-notifications) of 365 days. Check the duration on **Preview alert** before sending. The clock starts when the server first posts the instructions. A retry keeps the original end time.
+
+**Active alerts** shows each headline, the instructions, time remaining and the scheduled end in the viewer's local time. Any verified BAU Connect admin can choose **End Alert** on one item. Check the headline and select **End alert now** or **Keep active**. Only the selected alert ends. Connected users see the instructions and banner disappear on the next live update. Offline devices can show cached information until they reconnect or the original time runs out.
+
+Ending an alert records the end time and admin ID in the private dispatch record and blocks retries of that alert. It does not send an all-clear. The server attempts to cancel pending delivery through [Pushy's notification deletion API](https://pushy.me/docs/api/notification-deletion) when a receipt is available. Already delivered notifications cannot be recalled. If cancellation is unconfirmed, check the provider history. A queued notification may still appear, but opening the app shows only current instructions after synchronization.
+
 ## Interpreting a send
 
 The admin previews the text and chooses **Send app notification**. The server publishes the instructions and records the sender before making a single Pushy topic request. The count in the confirmation is the number of devices targeted by Pushy. It does not establish that people heard or read the alert.

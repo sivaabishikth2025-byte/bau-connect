@@ -9,22 +9,19 @@ import { disableSound, enableSound, soundEnabled, soundNewAlert } from "@/lib/ca
 
 type Alert = { id: string; title: string; body: string; issued: number; expires: number };
 
-export default function CampusEmergencyFeed() {
+export function useActiveCampusAlerts(showCountdown = false) {
   const [alerts, setAlerts] = useState<Alert[]>([]);
-  const [unavailable, setUnavailable] = useState(false);
+  const [connection, setConnection] = useState<"loading" | "offline" | "live">("loading");
   const [now, setNow] = useState(Date.now);
-  const [audible, setAudible] = useState(soundEnabled);
-  const [soundIssue, setSoundIssue] = useState("");
   const [nativeAlerts, setNativeAlerts] = useState(false);
-  const inbox = usePathname() === "/notifications";
   useEffect(() => {
     const nativeSound = Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("CampusPhoneAlerts");
     setNativeAlerts(nativeSound);
     const active = query(collection(db, "campusEmergencies"), where("expiresAt", ">", Timestamp.now()));
     return onSnapshot(active, { includeMetadataChanges: true }, snap => {
-      setUnavailable(snap.metadata.fromCache);
+      setConnection(snap.metadata.fromCache ? "offline" : "live");
       setNow(Date.now());
-      const received = snap.docs.map(doc => {
+      const received = snap.docs.filter(doc => !doc.data().endedAt).map(doc => {
         const data = doc.data();
         return { id: doc.id, title: data.title, body: data.body,
           issued: data.issuedAt.toMillis(), expires: data.expiresAt.toMillis() };
@@ -33,19 +30,31 @@ export default function CampusEmergencyFeed() {
       if (!nativeSound && !snap.metadata.fromCache) {
         for (const alert of received) soundNewAlert(alert.id, alert.issued, alert.expires);
       }
-    }, () => setUnavailable(true));
+    }, () => setConnection("offline"));
   }, []);
   const active = alerts.filter(alert => alert.expires > now);
   const nextExpiry = active.reduce((next, alert) => Math.min(next, alert.expires), Infinity);
   useEffect(() => {
     const refresh = () => setNow(Date.now());
-    const timer = Number.isFinite(nextExpiry) ? window.setTimeout(refresh, Math.max(0, nextExpiry - Date.now()) + 1) : undefined;
+    // Refresh the admin countdown and stay within the browser's maximum timeout.
+    const timer = Number.isFinite(nextExpiry)
+      ? window.setTimeout(refresh, Math.min(showCountdown ? 10000 : 2_000_000_000, Math.max(0, nextExpiry - Date.now()) + 1))
+      : undefined;
     document.addEventListener("visibilitychange", refresh);
     return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", refresh); };
-  }, [nextExpiry]);
+  }, [nextExpiry, now, showCountdown]);
+  return { active, connection, nativeAlerts, now };
+}
+
+export default function CampusEmergencyFeed() {
+  const { active, connection, nativeAlerts } = useActiveCampusAlerts();
+  const [audible, setAudible] = useState(soundEnabled);
+  const [soundIssue, setSoundIssue] = useState("");
+  const inbox = usePathname() === "/notifications";
   if (inbox) return (
     <section aria-label="Active campus emergency alerts" aria-live="polite">
-      {unavailable && <p className="mb-3 bg-white p-3 rounded-xl text-sm">Waiting for a connection to check campus emergency alerts.</p>}
+      {connection === "offline" && <p className="mb-3 bg-white p-3 rounded-xl text-sm">Waiting for a connection to check campus emergency alerts.</p>}
+      {connection === "live" && !active.length && <p className="mb-3 text-sm font-bold text-white">No active campus emergency alerts.</p>}
       {active.map(alert => <article key={alert.id} className="rounded-2xl mb-3 border-l-4 border-red-700 bg-red-50 p-4 text-red-950 break-words">
         <div className="font-bold text-sm">Campus emergency alert</div>
         <h2 className="font-black text-lg">{alert.title}</h2>

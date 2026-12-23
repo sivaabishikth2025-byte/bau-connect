@@ -23,8 +23,9 @@ const draft = { id: "af7010a0-6cef-4861-a57c-000000000001", title: "Exercise", b
 const staff = { uid: "test-staff", email: admins.ADMIN_EMAILS[0], email_verified: true };
 
 function fixture() {
-  const docs = new Map(), requests = [];
-  const transport = { response: () => Response.json({ success: true, id: "provider-id", info: { devices: 3 } }), failAudit: false };
+  const docs = new Map(), requests = [], cancellations = [];
+  const transport = { response: () => Response.json({ success: true, id: "provider-id", info: { devices: 3 } }),
+    cancel: () => Response.json({ success: true }), failAudit: false };
   const db = {
     collection: name => ({ doc: id => {
       const path = name + "/" + id;
@@ -37,12 +38,22 @@ function fixture() {
     runTransaction: async fn => fn({
       get: async ref => ({ data: () => docs.get(ref.path) }),
       set: (ref, data) => docs.set(ref.path, { ...data }),
+      update: (ref, data) => {
+        if (transport.failAudit) throw Error("unavailable");
+        assert.ok(docs.has(ref.path));
+        docs.set(ref.path, { ...docs.get(ref.path), ...data });
+      },
     }),
   };
   const env = { BAU_PUSHY_APP_ID: "public-id", BAU_PUSHY_SECRET_API_KEY: "test-secret" };
   const push = load("src/lib/campus-push.ts", {}, { process: { env }, fetch: async (url, init) => {
-    assert.equal(docs.get("campusEmergencies/" + draft.id)?.body, draft.body);
-    assert.equal(docs.get("campusEmergencyDispatch/" + draft.id)?.status, "sending");
+    if (init.method === "DELETE") {
+      cancellations.push({ url, init });
+      return transport.cancel();
+    }
+    const id = JSON.parse(init.body).data.alertId;
+    assert.equal(docs.get("campusEmergencies/" + id)?.body, draft.body);
+    assert.equal(docs.get("campusEmergencyDispatch/" + id)?.status, "sending");
     requests.push({ url, init, body: JSON.parse(init.body) });
     return transport.response();
   } });
@@ -59,11 +70,140 @@ function fixture() {
     identity = who;
     return handlers[method]({ headers: new Headers(who ? { Authorization: "Bearer demo" } : {}), json: async () => body });
   };
-  return { docs, requests, transport, env, accepted: transport.response,
+  return { docs, requests, cancellations, transport, env, accepted: transport.response,
+    end: (body = { id: draft.id, action: "end" }, who = staff) => request(body, who, "PATCH"),
     send: (body = draft, who = staff) => request(body, who, "POST"), settings: who => request(null, who, "GET") };
 }
 const auditPath = "campusEmergencyDispatch/" + draft.id;
 const alertPath = "campusEmergencies/" + draft.id;
+
+const minuteDraft = { ...draft, hours: undefined, minutes: 17 };
+const anotherAdmin = { ...staff, uid: "second-admin", email: admins.ADMIN_EMAILS[1] };
+
+test("custom durations set both the instructions and push expiry, down to one minute", async () => {
+  for (const minutes of [1, 17, 90, 3 * 60, 36 * 60, policy.MAX_ALERT_MINUTES]) {
+    const f = fixture();
+    assert.equal((await f.send({ ...minuteDraft, minutes })).status, 200);
+    const data = f.docs.get(auditPath), alert = f.docs.get(alertPath);
+    assert.equal(data.minutes, minutes);
+    assert.equal(alert.expiresAt - alert.issuedAt, minutes * 60000);
+    assert.equal(data.expiresAt, alert.expiresAt);
+    assert.equal(+f.requests[0].body.data.expiresAt, alert.expiresAt);
+    assert.ok(Math.abs(f.requests[0].body.time_to_live - minutes * 60) <= 1);
+  }
+});
+
+test("invalid, duplicate or mixed duration fields do not post or send anything", async () => {
+  const f = fixture();
+  for (const minutes of [null, "1", 0, -1, 1.01, undefined, Infinity, policy.MAX_ALERT_MINUTES + 1]) {
+    assert.equal((await f.send({ ...minuteDraft, minutes })).status, 400);
+  }
+  for (const change of [{ minutes: 60 }, { hours: 0.5 }, { action: "end" }]) {
+    assert.equal((await f.send({ ...draft, ...change })).status, 400);
+  }
+  assert.equal(f.docs.size, 0); assert.equal(f.requests.length, 0);
+});
+
+test("legacy hours and equivalent minutes share the original receipt and expiry", async () => {
+  const f = fixture();
+  await f.send();
+  const { minutes, ...old } = f.docs.get(auditPath);
+  f.docs.set(auditPath, { ...old, hours: 1 });
+  assert.equal((await f.send({ ...minuteDraft, minutes: 60 })).status, 200);
+  assert.equal((await f.send(minuteDraft)).status, 409);
+  assert.equal(f.requests.length, 1);
+  assert.equal((await f.end()).status, 200);
+});
+
+test("ending requires a verified admin, explicit action and valid existing ID", async () => {
+  const f = fixture();
+  await f.send();
+  const before = f.docs.get(alertPath);
+  for (const [who, code] of [[null, 401], [{ ...staff, email_verified: false }, 403],
+    [{ ...staff, email: "test@stu.bau.edu" }, 403], [{ ...staff, email: "test@bau.edu" }, 403]]) {
+    assert.equal((await f.end(undefined, who)).status, code);
+  }
+  for (const body of [null, {}, { id: draft.id }, { action: "end", id: "../bad" }, { action: "send", id: draft.id }]) {
+    assert.equal((await f.end(body)).status, 400);
+  }
+  assert.equal((await f.end({ action: "end", id: draft.id.slice(0, -1) + "9" })).status, 404);
+  assert.deepEqual(f.docs.get(alertPath), before);
+  assert.equal(f.cancellations.length, 0);
+});
+
+test("ending only the selected alert keeps a private audit and cancels its pending push exactly once", async () => {
+  const f = fixture();
+  await f.send(minuteDraft);
+  const other = { ...minuteDraft, id: draft.id.slice(0, -1) + "2" };
+  await f.send(other);
+  const original = f.docs.get(auditPath);
+  const result = await f.end({ action: "end", id: draft.id, receipt: "untrusted", endedBy: "fake" }, anotherAdmin);
+  assert.deepEqual(result.data, { ok: true, queue: "cancelled" });
+  const audit = f.docs.get(auditPath), alert = f.docs.get(alertPath);
+  assert.equal(audit.endedBy, anotherAdmin.uid);
+  assert.equal(audit.uid, staff.uid);
+  assert.equal(audit.expiresAt, original.expiresAt);
+  assert.equal(audit.endedAt, alert.endedAt);
+  assert.equal(alert.expiresAt, audit.endedAt);
+  assert.ok(alert.expiresAt <= Date.now());
+  assert.equal(alert.endedBy, undefined);
+  assert.equal(alert.receipt, undefined);
+  assert.equal(f.docs.get("campusEmergencies/" + other.id).endedAt, undefined);
+  assert.equal((await f.end()).status, 200);
+  assert.equal(f.docs.get(auditPath).endedBy, anotherAdmin.uid);
+  assert.equal((await f.send(minuteDraft)).status, 410);
+  assert.equal(f.requests.length, 2); assert.equal(f.cancellations.length, 1);
+  const { url, init } = f.cancellations[0];
+  assert.equal(url.origin + url.pathname, "https://api.pushy.me/pushes/provider-id");
+  assert.equal(init.redirect, "error");
+  assert.equal(url.searchParams.get("api_key"), f.env.BAU_PUSHY_SECRET_API_KEY);
+});
+
+test("ending works without phone service and rejected or ambiguous alerts cannot be retried after end", async () => {
+  for (const response of [() => Response.json({ code: "NO_RECIPIENTS" }, { status: 400 }), () => { throw Error("offline"); }]) {
+    const f = fixture();
+    f.transport.response = response;
+    await f.send();
+    f.env.BAU_PUSHY_SECRET_API_KEY = "";
+    assert.equal((await f.end()).status, 200);
+    assert.ok(f.docs.get(alertPath).endedAt);
+    f.env.BAU_PUSHY_SECRET_API_KEY = "restored";
+    assert.equal((await f.send()).status, 410);
+    assert.equal(f.requests.length, 1); assert.equal(f.cancellations.length, 0);
+  }
+});
+
+test("a late provider response cannot reactivate an ended alert or leave its receipt uncancelled", async () => {
+  const f = fixture();
+  let start, finish;
+  const pending = new Promise(resolve => { start = resolve; });
+  f.transport.response = () => { start(); return new Promise(resolve => { finish = resolve; }); };
+  const sending = f.send(); await pending;
+  const result = await f.end(undefined, anotherAdmin);
+  assert.equal(result.data.queue, "unconfirmed");
+  finish(f.accepted());
+  assert.equal((await sending).status, 410);
+  assert.equal(f.docs.get(auditPath).endedBy, anotherAdmin.uid);
+  assert.ok(f.docs.get(alertPath).expiresAt <= Date.now());
+  assert.equal(f.cancellations.length, 1);
+  assert.equal((await f.send()).status, 410);
+  assert.equal(f.requests.length, 1);
+});
+
+test("an expired alert stays expired and a provider outage cannot reverse a manual end", async () => {
+  const f = fixture();
+  await f.send();
+  const original = f.docs.get(auditPath);
+  f.docs.set(auditPath, { ...original, expiresAt: 1 });
+  assert.equal((await f.end()).status, 410);
+  assert.equal(f.cancellations.length, 0);
+  f.docs.set(auditPath, original);
+  f.transport.cancel = () => { throw Error("offline"); };
+  assert.deepEqual((await f.end()).data, { ok: true, queue: "unconfirmed" });
+  assert.ok(f.docs.get(alertPath).endedAt);
+  assert.equal((await f.send()).status, 410);
+  assert.equal(f.requests.length, 1);
+});
 
 test("every verified current admin can send and the dispatch records their verified identity", async () => {
   for (const email of admins.ADMIN_EMAILS) {

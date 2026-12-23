@@ -8,7 +8,6 @@ import { useAuth } from "@/context/AuthContext";
 import Navbar from "@/components/Navbar";
 import CampusEmergencyFeed from "@/components/CampusEmergencyFeed";
 import PhoneAlertSettings from "@/components/PhoneAlertSettings";
-import CampusEmergencyComposer from "@/components/CampusEmergencyComposer";
 import { AppStarfield, appPageBg } from "@/components/AppShell";
 import { InboxItem } from "@/types";
 import { Bell, CheckCheck } from "lucide-react";
@@ -74,7 +73,9 @@ export default function NotificationsPage() {
         {user?.emailVerified && <div key={user.uid}>
           <CampusEmergencyFeed />
           <PhoneAlertSettings />
-          {isAdmin && <CampusEmergencyComposer user={user} />}
+          {isAdmin && <Link id="campus-emergency" href="/admin#campus-alerts" className="inline-block mb-5 font-bold text-white underline">
+            Manage campus alerts in Admin
+          </Link>}
         </div>}
         {items.length === 0 ? (
           <div className="bg-white/5 border border-white/10 rounded-3xl p-10 text-center">
