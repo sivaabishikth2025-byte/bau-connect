@@ -25,7 +25,7 @@ In **Your alerts**, use **Test sound on this device** when no alert is active. I
 
 During a live alert, the open app plays the pattern every six seconds on devices with sound enabled. If the device needs a tap to start audio, use **Tap to play alert sound**. Reading the instructions does not dismiss the alert. One pattern plays even when several alerts overlap. It stops when the last alert ends or expires, or when the app loses its live connection, moves to the background or signs out. The app checks for current instructions before restarting the tone.
 
-The local test cannot verify push delivery or lock-screen audio. Closed and locked phones receive one ordinary notification subject to system settings. The admin cannot force sound on these devices.
+The in-app preview checks foreground audio only. With the app closed or the screen locked, the server requests one notification subject to system settings. The admin cannot force sound on these devices.
 
 ## iOS lock-screen sound rollout
 
@@ -39,6 +39,10 @@ The lock-screen sound plays once, and staff cannot stop an already delivered sou
 
 ## Interpreting a send
 
-The admin previews the text and chooses **Send app notification**. The server publishes the instructions and records the sender before making a single Pushy topic request. The count in the confirmation is the number of devices targeted by Pushy. It does not establish that people heard or read the alert.
+The admin previews the text and chooses **Send campus alert now**. The server publishes the instructions and records the sender before making a single Pushy topic request. The count in the confirmation is the number of devices targeted by Pushy. It does not establish that people heard or read the alert.
+
+Locking the sending phone after it has received the notification pauses the foreground alarm and does not trigger another push. For a remote delivery check, use the isolated setup above. Lock the receiving iPhone before sending from another device. Never use the production campus audience for a sound check.
+
+On an enrolled iPhone, **Your alerts → Refresh registration** asks the native app to register again and renew its campus topic subscription. It uses the same authenticated configuration lookup as enrollment. Success confirms the SDK completed registration and subscription, not that Apple delivered a particular alert. The button is unavailable during an active alert or a scheduled local sound test.
 
 A definite provider rejection leaves the instructions available in the app and allows a retry of the same alert until expiry. If the result is unconfirmed, check Pushy's notification history before starting a new alert. Reopening the original draft preserves its ID and prevents a duplicate broadcast after a lost response.

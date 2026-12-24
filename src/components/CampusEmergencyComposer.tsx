@@ -55,7 +55,7 @@ export default function CampusEmergencyComposer({ user, endedId }: { user: User;
     try {
       const result = await safetyRequest("/api/campus-emergencies", draft);
       reset();
-      setStatus(`Instructions posted. Pushy accepted this notification for ${result.devices} enrolled ${result.devices === 1 ? "device" : "devices"}.`);
+      setStatus(`Instructions posted. Pushy accepted the notification for ${result.devices} enrolled ${result.devices === 1 ? "device" : "devices"}. Delivery to individual phones is unconfirmed.`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not confirm dispatch. Retry this alert.");
     } finally { setBusy(false); }
@@ -75,7 +75,11 @@ export default function CampusEmergencyComposer({ user, endedId }: { user: User;
         <p className="whitespace-pre-wrap mt-1">{body.trim()}</p>
         <p className="font-bold text-sm mt-3">{attempted ? "Original duration" : "Active for"} · {duration}</p>
       </div>
-      <p className="text-sm text-gray-700">This sends one notification to enrolled phones. Phone settings control its sound. The in-app tone repeats only while BAU Connect is open, connected and sound is enabled. You can end this alert early.</p>
+      <div className="space-y-1 text-sm text-gray-700">
+        <p className="font-bold text-red-900">This sends one notification immediately to all enrolled phones.</p>
+        <p>Locking this phone after sending won’t trigger another notification. Each phone’s settings control the sound.</p>
+        <p>The duration keeps instructions active until expiry or an admin ends the alert. The tone repeats only while the app is open, connected and sound is on.</p>
+      </div>
       <div className="flex flex-wrap gap-3 items-center">
         {!busy && <button type="button" className="py-3 px-4 text-sm font-bold rounded-xl border border-gray-300" onClick={() => {
           setStatus("");
@@ -83,7 +87,7 @@ export default function CampusEmergencyComposer({ user, endedId }: { user: User;
         }}>{attempted ? "Start a new alert" : "Edit draft"}</button>}
         <button type="button" disabled={busy || !campusAvailable} onClick={send}
           className="rounded-xl bg-red-800 text-white font-bold px-4 py-3 text-sm disabled:opacity-50">
-          {busy ? "Sending…" : attempted ? "Check or retry this alert" : "Send app notification"}
+          {busy ? "Sending…" : attempted ? "Check or retry this alert" : "Send campus alert now"}
         </button>
       </div>
     </> : <form className="space-y-4" onSubmit={e => {

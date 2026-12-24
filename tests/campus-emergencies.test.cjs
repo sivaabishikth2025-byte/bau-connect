@@ -10,7 +10,7 @@ const ts = require("typescript");
 function load(relative, mocks = {}, globals = {}) {
   const filename = path.resolve(__dirname, "..", relative);
   const code = ts.transpileModule(readFileSync(filename, "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   const exports = {};
   const requireFromFile = createRequire(filename);
@@ -436,4 +436,91 @@ test("a local sound preview plays once and yields to a live alert", async () => 
   f.alarm.update(true, 65000);
   assert.ok(f.sources[0].disconnected);
   assert.ok(f.sources[1].loop);
+});
+
+// Exercise the actual settings buttons without loading Firebase or a native device.
+function phoneFixture() {
+  const calls = [], state = [];
+  let index;
+  const phone = { enrolled: true, allowed: true, sound: true, lockScreen: true, canTestTone: true };
+  const feed = { native: true, supported: true, enabled: true, phone, active: [], connection: "live",
+    setPhone(next) { feed.phone = next; } };
+  const config = { platform: "ios", appId: "demo-app", result: phone };
+  const Settings = load("src/components/PhoneAlertSettings.tsx", {
+    react: { useEffect() {}, useState(initial) {
+      const i = index++;
+      if (i >= state.length) state[i] = initial;
+      return [state[i], next => { state[i] = next; }];
+    } },
+    "@capacitor/core": { Capacitor: { getPlatform: () => config.platform } },
+    "./CampusAlertsProvider": { useActiveCampusAlerts: () => feed },
+    "@/lib/safety": { safetyRequest: async (...args) => { calls.push(args); return { appId: config.appId }; } },
+    "@/lib/phone-alerts": { phoneAlerts: {
+      async enable({ appId }) {
+        calls.push(["register", appId]);
+        if (config.result instanceof Error) throw config.result;
+        return config.result;
+      },
+      async testLockScreenSound() { calls.push(["local"]); },
+    } },
+  }).default;
+  function render(compact = false) {
+    index = 0;
+    const buttons = {}, messages = [];
+    function visit(element) {
+      if (Array.isArray(element)) return element.forEach(visit);
+      if (!element?.props) return;
+      if (element.type === "button") buttons[element.props.children] = element.props;
+      if (element.props.role === "status") messages.push(element.props.children);
+      visit(element.props.children);
+    }
+    visit(Settings({ compact }));
+    return { buttons, messages };
+  }
+  return { calls, feed, config, render };
+}
+
+test("an enrolled iPhone can refresh the existing subscription without a notification", async () => {
+  const f = phoneFixture();
+  assert.deepEqual(f.calls, []);
+  const refresh = f.render().buttons["Refresh registration"].onClick();
+  assert.equal(f.render().buttons["Test lock-screen sound"].disabled, true);
+  await refresh;
+  assert.deepEqual(f.calls, [["/api/campus-emergencies", undefined, "GET"], ["register", "demo-app"]]);
+  assert.match(f.render().messages.join(" "), /Registration refreshed/);
+});
+
+test("the local iOS test stays local and prevents registration while the test is scheduled", async () => {
+  const f = phoneFixture();
+  await f.render().buttons["Test lock-screen sound"].onClick();
+  assert.equal(f.render().buttons["Refresh registration"].disabled, true);
+  assert.deepEqual(f.calls, [["local"]]);
+});
+
+test("a configuration or registration failure never reports a successful refresh", async () => {
+  for (const scenario of [{ appId: null }, { result: new Error("Registration timed out.") },
+    { result: { enrolled: true, allowed: false } }]) {
+    const f = phoneFixture();
+    Object.assign(f.config, scenario);
+    await f.render().buttons["Refresh registration"].onClick();
+    assert.match(f.render().messages.join(" "), /not activated|timed out|could not be confirmed/);
+    assert.equal(f.calls.length, scenario.appId === null ? 1 : 2);
+  }
+});
+
+test("registration refresh is excluded from the dashboard, live alerts, and unsupported devices", () => {
+  const f = phoneFixture();
+  assert.equal(f.render(true).buttons["Refresh registration"], undefined);
+  f.feed.active = [{ id: draft.id }];
+  assert.deepEqual(f.render().buttons, {});
+  f.feed.active = [];
+  f.config.platform = "android";
+  assert.equal(f.render().buttons["Refresh registration"], undefined);
+  f.config.platform = "ios";
+  f.feed.phone.enrolled = false;
+  assert.ok(f.render().buttons["Enable phone alerts"]);
+  assert.equal(f.render().buttons["Refresh registration"], undefined);
+  f.feed.native = false;
+  assert.deepEqual(f.render().buttons, {});
+  assert.deepEqual(f.calls, []);
 });

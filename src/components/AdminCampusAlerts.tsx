@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Capacitor } from "@capacitor/core";
 import type { User } from "firebase/auth";
 import { Clock, Radio, Siren } from "lucide-react";
 import { safetyRequest } from "@/lib/safety";
@@ -10,7 +12,7 @@ import CampusEmergencyComposer from "./CampusEmergencyComposer";
 type Props = { user: User; selected: boolean; open: () => void };
 
 export default function AdminCampusAlerts({ user, selected, open }: Props) {
-  const { active, connection, now } = useActiveCampusAlerts();
+  const { active, connection, now, native, supported } = useActiveCampusAlerts();
   const [confirm, setConfirm] = useState("");
   const [ending, setEnding] = useState("");
   const [endedId, setEndedId] = useState("");
@@ -60,6 +62,14 @@ export default function AdminCampusAlerts({ user, selected, open }: Props) {
       {connection === "loading" && <p role="status" className="mt-2 text-sm text-gray-600">Checking for active alerts…</p>}
       {connection === "offline" && <p role="status" className="mt-2 text-sm text-amber-900">Waiting for a connection. The alert list may be out of date.</p>}
       {connection === "live" && !hasAlerts && <p className="mt-1 text-sm text-gray-600">No active campus alerts.</p>}
+      {connection === "live" && !hasAlerts && native && supported && Capacitor.getPlatform() === "ios" &&
+        <div className="mt-3 border-t border-gray-200 pt-3 text-sm">
+          <p className="font-bold">Testing this iPhone?</p>
+          <p className="mt-1">Use the phone check below. The admin form sends a real alert to all enrolled phones.</p>
+          <Link href="/notifications#phone-alerts" className="mt-2 inline-block py-2 font-bold text-primary underline">
+            Check lock-screen sound or refresh registration
+          </Link>
+        </div>}
       {active.map(alert => {
         const remaining = Math.max(1, Math.ceil((alert.expires - now) / 60000));
         const timeLeft = [Math.floor(remaining / 60) ? Math.floor(remaining / 60) + " hr" : "",
